@@ -33,6 +33,11 @@ try:
 except ImportError:  # pragma: no cover
     from worker import lipsync                      # 在仓库根跑测试
 
+try:
+    import lora_train                               # 角色 LoRA 训练（Pod 上同目录）
+except ImportError:  # pragma: no cover
+    from worker import lora_train
+
 BUSINESS = os.environ.get("BUSINESS_API", "http://localhost:8190").rstrip("/")
 TOKEN = os.environ.get("WORKER_TOKEN", "dev-worker-token")
 WID = os.environ.get("WORKER_ID") or socket.gethostname()
@@ -43,6 +48,7 @@ POLL = float(os.environ.get("POLL_INTERVAL", "5"))
 HEARTBEAT = float(os.environ.get("WORKER_HEARTBEAT_SEC", "30"))
 COMFY_OUT = os.environ.get("COMFY_OUTPUT", "/workspace/ComfyUI/output")
 COMFY_INPUT = os.environ.get("COMFY_INPUT", "/workspace/ComfyUI/input")
+COMFY_LORA_DIR = os.environ.get("COMFY_LORA_DIR", "/workspace/ComfyUI/models/loras")
 ENABLE_LIPSYNC = os.environ.get("ENABLE_LIPSYNC", "0")
 DEFAULT_NARRATOR_VOICE = "zh-CN-YunjianNeural"
 
@@ -177,7 +183,19 @@ def process(job):
         with open(os.path.join(COMFY_INPUT, name), "wb") as f:
             f.write(data)
         start_img = name
-    graph = build_workflow(job, start_image_name=start_img, prefix="video/job_%d" % jid)
+    # 角色锁脸 LoRA：业务层告知 char_lora_id → 下载到 ComfyUI/models/loras → 传给 comfy_graph
+    char_lora_name = None
+    if job.get("char_lora_id"):
+        try:
+            lname = "char_%s.safetensors" % job["char_lora_id"]
+            ldata = bus("GET", "/api/worker/loras/%s/file" % job["char_lora_id"]).read()
+            os.makedirs(COMFY_LORA_DIR, exist_ok=True)
+            with open(os.path.join(COMFY_LORA_DIR, lname), "wb") as f:
+                f.write(ldata)
+            char_lora_name = lname
+        except Exception as e:
+            print("char lora download failed: %s" % e, flush=True)
+    graph = build_workflow(job, start_image_name=start_img, char_lora_name=char_lora_name, prefix="video/job_%d" % jid)
     t0 = time.time()
     hist = run_comfy(graph)
     out = find_output(hist)
@@ -216,6 +234,33 @@ def process(job):
         headers={"Content-Type": "multipart/form-data; boundary=" + boundary}, timeout=600)
 
 
+def try_train():
+    """队列空时领一个角色 LoRA 训练任务来跑（不抢生成算力）；跑了返回 True，没有返回 False。"""
+    try:
+        r = bus("POST", "/api/worker/lora-train/lease", json_body={"worker_id": WID})
+    except Exception:
+        return False
+    if r.status == 204:
+        return False
+    job = json.load(r)
+    lid = job["lora_id"]
+    print("training LoRA #%d (%s) ..." % (lid, job.get("name")), flush=True)
+    _HB["status"] = "busy"; _HB["current_job_id"] = None
+    try:
+        out = lora_train.train(job, download=lambda aid: bus("GET", "/api/worker/assets/%s" % aid).read())
+        body, boundary, _ = _multipart({}, "file", out)
+        bus("POST", "/api/worker/loras/%d/train-result" % lid, data=body,
+            headers={"Content-Type": "multipart/form-data; boundary=" + boundary}, timeout=600)
+        print("LoRA #%d trained -> uploaded" % lid, flush=True)
+    except Exception as e:
+        print("LoRA #%d train failed: %s" % (lid, e), flush=True)
+        try:
+            bus("POST", "/api/worker/loras/%d/train-fail" % lid, json_body={"error": str(e)[:500]})
+        except Exception:
+            pass
+    return True
+
+
 def main():
     try:
         bus("POST", "/api/worker/register", json_body={"worker_id": WID, "name": WNAME, "gpu_model": GPU})
@@ -233,7 +278,8 @@ def main():
                 continue
             resp = bus("POST", "/api/worker/lease", json_body={"worker_id": WID})
             if resp.status == 204:
-                time.sleep(POLL)
+                if not try_train():     # 生成队列空了 → 趁机训练角色 LoRA，不抢生成算力
+                    time.sleep(POLL)
                 continue
             job = json.load(resp)
             print("got job %d (%s)" % (job["id"], job["mode"]), flush=True)

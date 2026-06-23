@@ -159,7 +159,18 @@ def plan_project(db_url, project_id, owner_id, idea, genre, n_episodes, shots_pe
                     user_ref = cid_ref.get(character_id) if character_id in user_cids else None
                     # 五期-5a：对话镜用 i2v+blocked，等定妆肖像完成后解锁
                     if shot_type == "talking" and dialogue and character_id:
-                        if user_ref is not None:
+                        lora_ready = con.execute(
+                            "SELECT 1 FROM loras WHERE character_id=? AND status='ready' LIMIT 1",
+                            (character_id,)).fetchone()
+                        if lora_ready:
+                            # 角色已有 LoRA → 真实场景 t2v + 锁脸 + 对口型，不用肖像锚定，避免怼脸说话
+                            queue.create_job(
+                                con, owner_id, mode="t2v", character_id=character_id, needs_lipsync=1,
+                                status="pending",
+                                prompt=sh.get("prompt", ""), width=width, height=height, length=length, steps=steps,
+                                project_id=project_id, episode_id=eid, shot_no=k, shot_summary=sh.get("summary"),
+                                dialogue=dialogue, speaker=speaker)
+                        elif user_ref is not None:
                             queue.create_job(
                                 con, owner_id, mode="i2v", character_id=character_id, needs_lipsync=1,
                                 status="pending", input_asset_id=user_ref,

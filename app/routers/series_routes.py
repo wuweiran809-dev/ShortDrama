@@ -281,7 +281,23 @@ def regenerate_shot(job_id: int, body: RegenerateIn, con=Depends(get_con), u=Dep
     new_seed = body.seed if body.seed is not None else random.randint(1, 2**31 - 1)
     new_prompt = body.prompt if body.prompt is not None else job["prompt"]
 
-    if job["continue_prev"]:
+    char_lora = None
+    if job["character_id"] and job["needs_lipsync"]:
+        char_lora = con.execute(
+            "SELECT id FROM loras WHERE character_id=? AND status='ready' LIMIT 1",
+            (job["character_id"],)).fetchone()
+
+    if char_lora:
+        # 角色已训练好 LoRA → 这条对话镜重渲为「真实场景 t2v + LoRA 锁脸」，
+        # 丢掉正脸肖像锚定帧(input_asset_id)，让它在真实场景里演，再对口型。
+        con.execute(
+            """UPDATE jobs
+               SET status='pending', mode='t2v', input_asset_id=NULL, continue_prev=0,
+                   result_path=NULL, result_storage=NULL, lease_expires_at=NULL, worker_id=NULL,
+                   seed=?, prompt=?, error_msg=NULL, retry_count=0, updated_at=CURRENT_TIMESTAMP
+               WHERE id=?""",
+            (new_seed, new_prompt, job_id))
+    elif job["continue_prev"]:
         # 续接镜：回到 blocked 并清掉旧首帧，让 continuation_pass 重新抽上一镜末帧接上，
         # 避免拿旧/坏的关键帧硬渲（重试续接镜的正确姿势）。
         con.execute(

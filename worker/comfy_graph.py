@@ -21,9 +21,11 @@ def _models(mode):
     return hi, lo, lhi, llo
 
 
-def build_workflow(job, *, start_image_name=None, prefix="video/job"):
+def build_workflow(job, *, start_image_name=None, char_lora_name=None, prefix="video/job"):
     """job: dict（来自业务层 jobs 行）需含 mode/prompt/width/height/length/steps，可选 negative_prompt/seed。
-    i2v 必须给 start_image_name（worker 已把输入图放到 ComfyUI/input/）。返回 ComfyUI /prompt 的 graph。"""
+    i2v 必须给 start_image_name（worker 已把输入图放到 ComfyUI/input/）。
+    char_lora_name：角色锁脸 LoRA 文件名（worker 已下载到 models/loras/），有则串接进模型链。
+    返回 ComfyUI /prompt 的 graph。"""
     mode = job["mode"]
     if mode not in ("t2v", "i2v"):
         raise ValueError("mode must be t2v|i2v")
@@ -58,6 +60,13 @@ def build_workflow(job, *, start_image_name=None, prefix="video/job"):
         "15": {"class_type": "CreateVideo", "inputs": {"images": ["14", 0], "fps": _FPS}},
         "16": {"class_type": "SaveVideo", "inputs": {"video": ["15", 0], "filename_prefix": prefix, "format": "auto", "codec": "auto"}},
     }
+    # 角色 LoRA：串接在 lightx2v 加速 LoRA 之后、ModelSamplingSD3 之前，给生成锁脸
+    if char_lora_name:
+        cstr = float(os.environ.get("CHAR_LORA_STRENGTH", "0.9"))
+        g["3b"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["3", 0], "lora_name": char_lora_name, "strength_model": cstr}}
+        g["4b"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["4", 0], "lora_name": char_lora_name, "strength_model": cstr}}
+        g["5"]["inputs"]["model"] = ["3b", 0]
+        g["6"]["inputs"]["model"] = ["4b", 0]
     if mode == "t2v":
         g["11"] = {"class_type": "EmptyHunyuanLatentVideo", "inputs": {"width": W, "height": H, "length": L, "batch_size": 1}}
     else:

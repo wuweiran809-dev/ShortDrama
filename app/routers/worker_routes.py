@@ -1,4 +1,7 @@
+import os
+
 from fastapi import APIRouter, Depends, Request, UploadFile, File, Form, Response
+from fastapi.responses import FileResponse
 
 from app.deps import get_con, require_worker
 from app import queue
@@ -46,7 +49,64 @@ def lease(body: dict, request: Request, con=Depends(get_con)):
         if row:
             voice = row["voice"]
     result["voice"] = voice or DEFAULT_NARRATOR_VOICE
+    # 该角色若已有训练好的 LoRA → 带上 id，worker 下载后在 comfy_graph 里加载锁脸
+    if cid:
+        lr = con.execute(
+            "SELECT id FROM loras WHERE character_id=? AND status='ready' ORDER BY id DESC LIMIT 1",
+            (cid,)).fetchone()
+        if lr:
+            result["char_lora_id"] = lr["id"]
     return result
+
+
+# ─────────────────────────── 角色 LoRA 训练 ────────────────────────────────
+@router.post("/api/worker/lora-train/lease")
+def lora_train_lease(body: dict, con=Depends(get_con)):
+    """领一个待训练的角色 LoRA：原子置 training，返回参考图 asset id（worker 用 /api/worker/assets/{id} 下载）。"""
+    row = con.execute(
+        "SELECT id, name, character_id FROM loras WHERE kind='train' AND status='pending' ORDER BY id LIMIT 1"
+    ).fetchone()
+    if not row:
+        return Response(status_code=204)
+    lid = row["id"]
+    con.execute("UPDATE loras SET status='training' WHERE id=?", (lid,))
+    asset_ids = []
+    cid = row["character_id"]
+    if cid:
+        c = con.execute("SELECT ref_asset_id FROM characters WHERE id=?", (cid,)).fetchone()
+        if c and c["ref_asset_id"]:
+            asset_ids.append(c["ref_asset_id"])
+    return {"lora_id": lid, "name": row["name"], "character_id": cid, "image_asset_ids": asset_ids}
+
+
+@router.post("/api/worker/loras/{lid}/train-result")
+async def lora_train_result(lid: int, request: Request, file: UploadFile = File(...), con=Depends(get_con)):
+    """worker 回传训练好的 .safetensors → 落盘 + 置 ready。"""
+    data = await file.read()
+    rel = "lora_%d.safetensors" % lid
+    with open(os.path.join(request.app.state.storage.root, rel), "wb") as f:
+        f.write(data)
+    con.execute("UPDATE loras SET storage_path=?, size_bytes=?, status='ready' WHERE id=?",
+                (rel, len(data), lid))
+    return {"ok": True}
+
+
+@router.post("/api/worker/loras/{lid}/train-fail")
+def lora_train_fail(lid: int, body: dict, con=Depends(get_con)):
+    con.execute("UPDATE loras SET status='failed' WHERE id=?", (lid,))
+    return {"ok": True}
+
+
+@router.get("/api/worker/loras/{lid}/file")
+def lora_file(lid: int, request: Request, con=Depends(get_con)):
+    """worker 下载某个 ready 的 LoRA 文件，用于生成时锁脸。"""
+    l = con.execute("SELECT storage_path, status FROM loras WHERE id=?", (lid,)).fetchone()
+    if not l or l["status"] != "ready" or not l["storage_path"]:
+        return Response(status_code=404)
+    path = os.path.join(request.app.state.storage.root, l["storage_path"])
+    if not os.path.exists(path):
+        return Response(status_code=404)
+    return FileResponse(path, media_type="application/octet-stream")
 
 
 @router.post("/api/worker/jobs/{jid}/progress")
