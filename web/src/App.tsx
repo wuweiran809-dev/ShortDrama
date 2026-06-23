@@ -13,6 +13,7 @@ import ProjectDetail from './pages/ProjectDetail'
 import Characters from './pages/Characters'
 import Voices from './pages/Voices'
 import Users from './pages/Users'
+import GpuMonitor from './pages/GpuMonitor'
 
 export default function App() {
   return (
@@ -29,6 +30,7 @@ export default function App() {
           <Route path="/projects/:id" element={<ProjectDetail />} />
           <Route path="/characters" element={<Characters />} />
           <Route path="/voices" element={<Voices />} />
+          <Route path="/gpu" element={<GpuMonitor />} />
           <Route path="/users" element={<Users />} />
         </Route>
       </Routes>

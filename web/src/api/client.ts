@@ -31,6 +31,8 @@ export type SeriesIn = { idea: string; name?: string; genre: string; n_episodes:
 export type Character = { id: number; name: string; gender: string; voice: string; visual_desc?: string; ref_asset_id?: number | null; photo_url?: string | null }
 export type Voice = { id: string; name: string; gender: string }
 export type AdminUser = { id: number; username: string; role: string; is_active: number }
+export type GpuWorker = { worker_id: string; name?: string; gpu_model?: string; status: string; current_job_id?: number | null; age_sec?: number | null; gpu_util?: number | null; vram_used?: number | null; vram_total?: number | null; gpu_temp?: number | null }
+export type WorkerSnap = { workers: GpuWorker[]; queue: Record<string, number> }
 
 // —— 专业模式（单镜创作台）——
 export type JobMode = 't2v' | 'i2v'
@@ -123,6 +125,9 @@ export const api = {
     fetch('/api/agent/history', opts())
       .then(j<{ role: string; content: string; results?: { type: string; project_id?: number; job_id?: number; title?: string; n_episodes?: number; skipped?: string }[] }[]>),
   agentClearHistory: () => fetch('/api/agent/history', opts(undefined, 'DELETE')).then(j<{ ok: boolean }>),
+
+  // GPU 算力监控
+  monitorWorkers: () => fetch('/api/monitor/workers', opts()).then(j<WorkerSnap>),
 
   // 角色定妆照上传/更换
   uploadCharacterPhoto: (cid: number, file: File) => {

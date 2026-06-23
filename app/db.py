@@ -112,6 +112,7 @@ CREATE TABLE IF NOT EXISTS workers (
   name TEXT, gpu_model TEXT,
   status TEXT NOT NULL DEFAULT 'offline',
   last_heartbeat_at {TSNULL}, current_job_id INTEGER,
+  gpu_util {NUM}, vram_used {NUM}, vram_total {NUM}, gpu_temp {NUM},
   created_at {TS}
 );
 CREATE TABLE IF NOT EXISTS presets (
@@ -217,6 +218,13 @@ def migrate(con) -> None:
         con.execute("ALTER TABLE jobs ADD COLUMN voice TEXT")
     except Exception:
         pass
+    # GPU 监控：worker 心跳上报的显卡指标
+    NUM = "REAL" if getattr(con, "dialect", "sqlite") == "sqlite" else "DOUBLE PRECISION"
+    for col in ("gpu_util", "vram_used", "vram_total", "gpu_temp"):
+        try:
+            con.execute(f"ALTER TABLE workers ADD COLUMN {col} {NUM}")
+        except Exception:
+            pass
 
 
 def init_db(url: str) -> None:

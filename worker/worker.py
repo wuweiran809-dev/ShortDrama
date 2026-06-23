@@ -16,6 +16,7 @@ import glob
 import json
 import os
 import socket
+import subprocess
 import tempfile
 import time
 import urllib.error
@@ -57,6 +58,21 @@ def bus(method, path, **kw):
     h = kw.pop("headers", {})
     h["Authorization"] = "Bearer " + TOKEN
     return _req(method, BUSINESS + path, headers=h, **kw)
+
+
+def gpu_stats():
+    """nvidia-smi 显卡指标(利用率%/显存MB/温度℃)；无 GPU 或失败返回空 dict。供 GPU 监控用。"""
+    try:
+        r = subprocess.run(
+            ["nvidia-smi", "--query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu",
+             "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=5)
+        if r.returncode != 0 or not r.stdout.strip():
+            return {}
+        u, vu, vt, t = [x.strip() for x in r.stdout.strip().splitlines()[0].split(",")]
+        return {"gpu_util": float(u), "vram_used": float(vu), "vram_total": float(vt), "gpu_temp": float(t)}
+    except Exception:
+        return {}
 
 
 def comfy_submit(graph):
@@ -190,7 +206,7 @@ def main():
     print("worker %s polling %s (comfy %s) ..." % (WID, BUSINESS, COMFY), flush=True)
     while True:
         try:
-            bus("POST", "/api/worker/heartbeat", json_body={"worker_id": WID, "status": "online"})
+            bus("POST", "/api/worker/heartbeat", json_body={"worker_id": WID, "status": "online", **gpu_stats()})
             if not comfy_up():                      # ComfyUI 没起来时不领任务，避免一片误判失败
                 print("comfy down, 暂停领取...", flush=True)
                 time.sleep(POLL * 2)
@@ -201,7 +217,7 @@ def main():
                 continue
             job = json.load(resp)
             print("got job %d (%s)" % (job["id"], job["mode"]), flush=True)
-            bus("POST", "/api/worker/heartbeat", json_body={"worker_id": WID, "status": "busy", "current_job_id": job["id"]})
+            bus("POST", "/api/worker/heartbeat", json_body={"worker_id": WID, "status": "busy", "current_job_id": job["id"], **gpu_stats()})
             try:
                 process(job)
                 print("job %d done" % job["id"], flush=True)

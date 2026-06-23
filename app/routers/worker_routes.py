@@ -20,8 +20,11 @@ def register(body: dict, con=Depends(get_con)):
 @router.post("/api/worker/heartbeat")
 def heartbeat(body: dict, con=Depends(get_con)):
     con.execute(
-        "UPDATE workers SET status=?, current_job_id=?, last_heartbeat_at=CURRENT_TIMESTAMP WHERE worker_id=?",
-        (body.get("status", "online"), body.get("current_job_id"), body["worker_id"]))
+        "UPDATE workers SET status=?, current_job_id=?, last_heartbeat_at=CURRENT_TIMESTAMP,"
+        " gpu_util=?, vram_used=?, vram_total=?, gpu_temp=? WHERE worker_id=?",
+        (body.get("status", "online"), body.get("current_job_id"),
+         body.get("gpu_util"), body.get("vram_used"), body.get("vram_total"), body.get("gpu_temp"),
+         body["worker_id"]))
     return {"ok": True}
 
 

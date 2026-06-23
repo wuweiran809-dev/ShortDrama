@@ -25,6 +25,7 @@ export function TopNav() {
           <NavLink to="/projects" className={link}>作品库</NavLink>
           <NavLink to="/characters" className={link}>角色</NavLink>
           <NavLink to="/voices" className={link}>配音</NavLink>
+          <NavLink to="/gpu" className={link}>算力</NavLink>
           {user?.role === 'admin' && <NavLink to="/users" className={link}>用户</NavLink>}
         </nav>
 
