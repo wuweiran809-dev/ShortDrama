@@ -30,6 +30,7 @@ export type ProjectDetail = { project: Project; episodes: Episode[] }
 export type SeriesIn = { idea: string; name?: string; genre: string; n_episodes: number; shots_per_ep: number; width: number; height: number; shot_seconds: number; steps: number }
 export type Character = { id: number; name: string; gender: string; voice: string; visual_desc?: string; ref_asset_id?: number | null; photo_url?: string | null }
 export type Voice = { id: string; name: string; gender: string }
+export type Lora = { id: number; name: string; kind: string; status: string; size_bytes?: number | null; character_id?: number | null; created_at?: string }
 export type AdminUser = { id: number; username: string; role: string; is_active: number }
 export type GpuWorker = { worker_id: string; name?: string; gpu_model?: string; status: string; current_job_id?: number | null; age_sec?: number | null; gpu_util?: number | null; vram_used?: number | null; vram_total?: number | null; gpu_temp?: number | null }
 export type WorkerSnap = { workers: GpuWorker[]; queue: Record<string, number> }
@@ -101,6 +102,18 @@ export const api = {
 
   deleteCharacter: (id: number) =>
     fetch(`/api/characters/${id}`, opts(undefined, 'DELETE')).then(j<{ ok: boolean }>),
+
+  // —— LoRA：导入 / 列表 / 训练 / 下载 / 删除 ——
+  loras: (pid: number) => fetch(`/api/projects/${pid}/loras`, opts()).then(j<Lora[]>),
+  importLora: (pid: number, file: File, name?: string) => {
+    const fd = new FormData(); fd.append('file', file); if (name) fd.append('name', name)
+    return fetch(`/api/projects/${pid}/loras`, { method: 'POST', credentials: 'include', body: fd }).then(j<Lora>)
+  },
+  trainLora: (pid: number, name: string, character_id?: number) =>
+    fetch(`/api/projects/${pid}/loras/train`, opts({ name, character_id })).then(j<Lora>),
+  deleteLora: (id: number) =>
+    fetch(`/api/loras/${id}`, opts(undefined, 'DELETE')).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return true }),
+  loraDownloadUrl: (id: number) => `/api/loras/${id}/download`,
 
   // —— 专业模式：单镜任务 / 预设 / 资产 ——
   presets: () => fetch('/api/presets', opts()).then(j<Preset[]>),

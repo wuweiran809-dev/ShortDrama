@@ -156,7 +156,20 @@ CREATE TABLE IF NOT EXISTS agent_messages (
   results TEXT,
   created_at {TS}
 );
+CREATE TABLE IF NOT EXISTS loras (
+  id {PK},
+  owner_id INTEGER NOT NULL REFERENCES users(id),
+  project_id INTEGER,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'import',
+  status TEXT NOT NULL DEFAULT 'ready',
+  storage_path TEXT,
+  size_bytes INTEGER,
+  character_id INTEGER,
+  created_at {TS}
+);
 CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_loras_proj ON loras(project_id, id);
 CREATE INDEX IF NOT EXISTS idx_agentmsg_owner ON agent_messages(owner_id, id);
 """
 

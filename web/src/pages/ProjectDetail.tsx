@@ -5,6 +5,7 @@ import { StatusBadge } from '../components/StatusBadge'
 import { MetricChip } from '../components/MetricChip'
 import { EpisodePlayer } from '../components/EpisodePlayer'
 import { ShotCard } from '../components/ShotCard'
+import { LoraPanel } from '../components/LoraPanel'
 export default function ProjectDetail() {
   const { id } = useParams()
   const [d, setD] = useState<PD | null>(null)
@@ -29,6 +30,7 @@ export default function ProjectDetail() {
         <MetricChip label="状态" value={cur?.status ?? '-'} />
         <MetricChip label="配音" value={cur?.has_audio ? '已配' : '—'} />
       </div>
+      <LoraPanel projectId={Number(id)} />
       <div className="flex gap-2 flex-wrap mb-5">{eps.map((e, i) => (
         <button key={e.id} onClick={() => setSel(i)} className={`text-sm px-3 py-1.5 rounded-lg border ${i === sel ? 'bg-ink text-bg border-ink' : 'border-line text-sub hover:text-ink'}`}>第 {e.episode_no} 集</button>
       ))}</div>
