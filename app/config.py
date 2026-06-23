@@ -12,6 +12,12 @@ class Settings:
     admin_password: str = ""
     lease_ttl_sec: int = 1800
     max_retry: int = 2
+    # 心跳超过此秒数判定 worker 掉线，回收其在跑任务。0=关闭。
+    # 默认 1800s == 租约 TTL：对“出片期间不发心跳”的旧 worker 是安全休眠值
+    #   —— 永远不会早于 reap_expired 触发，绝不会误杀正在渲染的任务。
+    # 部署带后台心跳的新 worker(渲染期间持续心跳)后，把 DUANJU_WORKER_STALE_SEC 降到 180，
+    #   即可获得 3 分钟掉线恢复且不误杀。
+    worker_stale_sec: int = 1800
     env: str = "dev"
     secure_cookies: bool = False
     storage: str = "local"
@@ -33,6 +39,7 @@ class Settings:
         self.admin_password = os.getenv("DUANJU_ADMIN_PASSWORD", "admin123")
         self.lease_ttl_sec = int(os.getenv("DUANJU_LEASE_TTL_SEC", "1800"))
         self.max_retry = int(os.getenv("DUANJU_MAX_RETRY", "2"))
+        self.worker_stale_sec = int(os.getenv("DUANJU_WORKER_STALE_SEC", "1800"))
         self.env = os.getenv("DUANJU_ENV", "dev")
         self.secure_cookies = os.getenv("DUANJU_SECURE_COOKIES", "0") == "1"
         self.storage = os.getenv("DUANJU_STORAGE", "local")          # local | r2 | both

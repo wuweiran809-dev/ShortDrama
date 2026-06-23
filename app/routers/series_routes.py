@@ -124,10 +124,30 @@ def list_projects(con=Depends(get_con), u=Depends(current_user)):
     return _project_list(con, u)
 
 
-def _episode_shots(con, episode_id):
-    """该集所有 job 按 shot_no,id 排序，返回 shots 列表。"""
+def _shot_reason(j, qpos):
+    """给前端一句人话『为什么卡住/什么状态』。succeeded 返回 None（无需解释）。"""
+    st = j["status"]
+    if st == "failed":
+        return (j["error_msg"] or "生成失败")
+    if st == "blocked":
+        if j["continue_prev"]:
+            return "等待上一镜渲染"
+        if j["character_id"]:
+            return "等待角色定妆照"
+        return "排队等待前置"
+    if st == "pending":
+        p = qpos.get(j["id"])
+        return ("排队中 · 第 %d 位" % p) if p else "排队中"
+    # leased/running/succeeded：状态徽章已表达，无需额外原因行
+    return None
+
+
+def _episode_shots(con, episode_id, qpos=None):
+    """该集所有 job 按 shot_no,id 排序，返回 shots 列表。qpos: 全局 pending 排队位次表。"""
+    qpos = qpos or {}
     jobs = con.execute(
-        "SELECT id, shot_no, shot_summary, dialogue, speaker, character_id, status, result_path, needs_lipsync"
+        "SELECT id, shot_no, shot_summary, dialogue, speaker, character_id, status, result_path,"
+        " needs_lipsync, error_msg, continue_prev"
         " FROM jobs WHERE episode_id=? ORDER BY shot_no, id",
         (episode_id,)
     ).fetchall()
@@ -144,6 +164,8 @@ def _episode_shots(con, episode_id):
             "status": j["status"],
             "video_url": ("/media/" + rp) if rp else None,
             "needs_lipsync": j["needs_lipsync"],
+            "error_msg": j["error_msg"],
+            "reason": _shot_reason(j, qpos),
         })
     return shots
 
@@ -152,13 +174,16 @@ def _project_detail(con, pid):
     p = con.execute("SELECT * FROM projects WHERE id=?", (pid,)).fetchone()
     if not p:
         return None
+    # 全局 pending 排队位次(按领取顺序)，给每个排队镜显示『第 N 位』，一次查询复用
+    pend = con.execute("SELECT id FROM jobs WHERE status='pending' ORDER BY created_at, id").fetchall()
+    qpos = {r["id"]: i + 1 for i, r in enumerate(pend)}
     eps = con.execute("SELECT * FROM episodes WHERE project_id=? ORDER BY episode_no", (pid,)).fetchall()
     epl = []
     for e in eps:
         d = dict(e)
         sc = con.execute("SELECT status, COUNT(*) c FROM jobs WHERE episode_id=? GROUP BY status", (e["id"],)).fetchall()
         d["shot_stats"] = {r["status"]: r["c"] for r in sc}
-        d["shots"] = _episode_shots(con, e["id"])
+        d["shots"] = _episode_shots(con, e["id"], qpos)
         d["cover_url"] = ("/media/" + e["cover_path"]) if e["cover_path"] else None
         epl.append(d)
     proj = dict(p)
@@ -256,16 +281,29 @@ def regenerate_shot(job_id: int, body: RegenerateIn, con=Depends(get_con), u=Dep
     new_seed = body.seed if body.seed is not None else random.randint(1, 2**31 - 1)
     new_prompt = body.prompt if body.prompt is not None else job["prompt"]
 
-    con.execute(
-        """UPDATE jobs
-           SET status='pending', result_path=NULL, result_storage=NULL,
-               lease_expires_at=NULL, worker_id=NULL,
-               seed=?, prompt=?,
-               error_msg=NULL, retry_count=0,
-               updated_at=CURRENT_TIMESTAMP
-           WHERE id=?""",
-        (new_seed, new_prompt, job_id)
-    )
+    if job["continue_prev"]:
+        # 续接镜：回到 blocked 并清掉旧首帧，让 continuation_pass 重新抽上一镜末帧接上，
+        # 避免拿旧/坏的关键帧硬渲（重试续接镜的正确姿势）。
+        con.execute(
+            """UPDATE jobs
+               SET status='blocked', result_path=NULL, result_storage=NULL,
+                   lease_expires_at=NULL, worker_id=NULL, input_asset_id=NULL,
+                   seed=?, prompt=?, error_msg=NULL, retry_count=0,
+                   updated_at=CURRENT_TIMESTAMP
+               WHERE id=?""",
+            (new_seed, new_prompt, job_id)
+        )
+    else:
+        con.execute(
+            """UPDATE jobs
+               SET status='pending', result_path=NULL, result_storage=NULL,
+                   lease_expires_at=NULL, worker_id=NULL,
+                   seed=?, prompt=?,
+                   error_msg=NULL, retry_count=0,
+                   updated_at=CURRENT_TIMESTAMP
+               WHERE id=?""",
+            (new_seed, new_prompt, job_id)
+        )
     # 把所属 episode 置回 generating（让拼接循环重拼）
     if job["episode_id"]:
         con.execute(

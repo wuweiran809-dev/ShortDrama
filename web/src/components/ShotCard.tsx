@@ -31,10 +31,15 @@ export function ShotCard({ shot, onChanged }: ShotCardProps) {
     try {
       await api.regenerateShot(shot.job_id)
       onChanged()
-    } catch {/* ignore */} finally {
+    } catch (e) {
+      alert((shot.status === 'failed' ? '重试' : '重生成') + '失败：' + String(e))
+    } finally {
       setRegen(false)
     }
   }
+
+  // 只在终态(失败/已完成/已取消)允许重生成；排队中/生成中/等待中点了会和 worker 抢、白白重排
+  const canRegen = shot.status === 'failed' || shot.status === 'succeeded' || shot.status === 'canceled'
 
   return (
     <div className="flex gap-3 bg-surface border border-line rounded-xl p-2.5">
@@ -69,6 +74,13 @@ export function ShotCard({ shot, onChanged }: ShotCardProps) {
             </span>
           )}
         </div>
+
+        {/* 卡住/状态原因：让用户知道“为什么没出视频” */}
+        {shot.status !== 'succeeded' && shot.reason && (
+          <div className={`text-[11px] leading-snug ${shot.status === 'failed' ? 'text-danger' : 'text-sub'}`}>
+            {shot.status === 'failed' ? '失败：' : ''}{shot.reason}
+          </div>
+        )}
 
         {/* Summary */}
         {shot.summary && (
@@ -117,16 +129,22 @@ export function ShotCard({ shot, onChanged }: ShotCardProps) {
           )}
         </div>
 
-        {/* Regen button */}
-        <div className="mt-auto pt-0.5">
-          <button
-            onClick={handleRegen}
-            disabled={regen}
-            className="text-[11px] px-2 py-0.5 rounded border border-line text-sub hover:text-ink hover:border-ink transition-colors disabled:opacity-40"
-          >
-            {regen ? '生成中…' : '重生成'}
-          </button>
-        </div>
+        {/* Regen button — 仅终态可点 */}
+        {canRegen && (
+          <div className="mt-auto pt-0.5">
+            <button
+              onClick={handleRegen}
+              disabled={regen}
+              className={`text-[11px] px-2 py-0.5 rounded border transition-colors disabled:opacity-40 ${
+                shot.status === 'failed'
+                  ? 'border-danger/50 text-danger hover:bg-danger/10'
+                  : 'border-line text-sub hover:text-ink hover:border-ink'
+              }`}
+            >
+              {regen ? '生成中…' : (shot.status === 'failed' ? '重试' : '重生成')}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )

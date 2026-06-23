@@ -18,6 +18,7 @@ import os
 import socket
 import subprocess
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -39,6 +40,7 @@ WNAME = os.environ.get("WORKER_NAME", WID)
 GPU = os.environ.get("GPU_MODEL", "")
 COMFY = os.environ.get("COMFY_URL", "http://127.0.0.1:8188").rstrip("/")
 POLL = float(os.environ.get("POLL_INTERVAL", "5"))
+HEARTBEAT = float(os.environ.get("WORKER_HEARTBEAT_SEC", "30"))
 COMFY_OUT = os.environ.get("COMFY_OUTPUT", "/workspace/ComfyUI/output")
 COMFY_INPUT = os.environ.get("COMFY_INPUT", "/workspace/ComfyUI/input")
 ENABLE_LIPSYNC = os.environ.get("ENABLE_LIPSYNC", "0")
@@ -58,6 +60,22 @@ def bus(method, path, **kw):
     h = kw.pop("headers", {})
     h["Authorization"] = "Bearer " + TOKEN
     return _req(method, BUSINESS + path, headers=h, **kw)
+
+
+# 后台心跳共享状态：主线程在 process() 出片时会阻塞数分钟，靠这个线程持续上报，
+# 业务层的掉线看门狗才不会把“正在渲染”误判成“掉线”而回收任务。
+_HB = {"status": "online", "current_job_id": None}
+
+
+def _heartbeat_loop():
+    while True:
+        try:
+            bus("POST", "/api/worker/heartbeat",
+                json_body={"worker_id": WID, "status": _HB["status"],
+                           "current_job_id": _HB["current_job_id"], **gpu_stats()})
+        except Exception:
+            pass
+        time.sleep(HEARTBEAT)
 
 
 def gpu_stats():
@@ -204,8 +222,10 @@ def main():
     except Exception as e:
         print("register failed:", e, flush=True)
     print("worker %s polling %s (comfy %s) ..." % (WID, BUSINESS, COMFY), flush=True)
+    threading.Thread(target=_heartbeat_loop, daemon=True).start()   # 后台心跳：渲染期间也保持在线
     while True:
         try:
+            _HB["status"] = "online"; _HB["current_job_id"] = None
             bus("POST", "/api/worker/heartbeat", json_body={"worker_id": WID, "status": "online", **gpu_stats()})
             if not comfy_up():                      # ComfyUI 没起来时不领任务，避免一片误判失败
                 print("comfy down, 暂停领取...", flush=True)
@@ -217,6 +237,7 @@ def main():
                 continue
             job = json.load(resp)
             print("got job %d (%s)" % (job["id"], job["mode"]), flush=True)
+            _HB["status"] = "busy"; _HB["current_job_id"] = job["id"]
             bus("POST", "/api/worker/heartbeat", json_body={"worker_id": WID, "status": "busy", "current_job_id": job["id"], **gpu_stats()})
             try:
                 process(job)

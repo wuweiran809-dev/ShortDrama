@@ -12,6 +12,8 @@ export type Shot = {
   status: string
   video_url?: string | null
   needs_lipsync?: number
+  error_msg?: string | null
+  reason?: string | null
 }
 export type Episode = {
   id: number

@@ -50,6 +50,7 @@ def create_app() -> FastAPI:
                 await asyncio.sleep(60)
                 try:
                     _queue.reap_expired(con, max_retry=s.max_retry)
+                    _queue.reap_dead_workers(con, stale_sec=s.worker_stale_sec, max_retry=s.max_retry)
                 except Exception:
                     pass
 

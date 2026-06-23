@@ -89,3 +89,34 @@ def reap_expired(con, *, max_retry):
                        retry_count=retry_count+1, updated_at=CURRENT_TIMESTAMP WHERE id=?""",
                     (r["id"],))
         return len(rows)
+
+
+def reap_dead_workers(con, *, stale_sec, max_retry):
+    """看门狗：心跳超时的 worker 视为掉线，立刻回收它名下在跑的任务回队列，
+    不必傻等 30min 租约 TTL（解决“节点挂了任务一直不动”）。stale_sec<=0 关闭。
+    注意：要安全(不误杀正在渲染的任务)，stale_sec 必须 > worker 两次心跳的最大间隔。
+    带后台心跳的 worker 才能把它调到 180；旧 worker 请保持默认(==租约 TTL)。"""
+    if stale_sec <= 0:
+        return 0
+    with _db_lock:
+        pg = getattr(con, "dialect", "sqlite") == "postgres"
+        age = ("EXTRACT(EPOCH FROM (now() - w.last_heartbeat_at))" if pg
+               else "(julianday('now') - julianday(w.last_heartbeat_at)) * 86400")
+        rows = con.execute(
+            f"""SELECT j.id, j.retry_count FROM jobs j
+                JOIN workers w ON w.worker_id = j.worker_id
+                WHERE j.status IN ('leased','running')
+                  AND w.last_heartbeat_at IS NOT NULL
+                  AND {age} > ?""",
+            (stale_sec,)).fetchall()
+        for r in rows:
+            if r["retry_count"] >= max_retry:
+                con.execute(
+                    "UPDATE jobs SET status='failed', error_msg='worker offline (max retry)', lease_expires_at=NULL, worker_id=NULL, updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                    (r["id"],))
+            else:
+                con.execute(
+                    """UPDATE jobs SET status='pending', worker_id=NULL, lease_expires_at=NULL,
+                       retry_count=retry_count+1, updated_at=CURRENT_TIMESTAMP WHERE id=?""",
+                    (r["id"],))
+        return len(rows)
