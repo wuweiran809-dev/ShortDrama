@@ -8,7 +8,29 @@ body { margin:0; background:#0E0E12; color:#ECECF0; font-family: Inter, system-u
     radial-gradient(900px 500px at 50% -10%, rgba(124,92,255,.16), transparent 70%),
     radial-gradient(600px 400px at 100% 0%, rgba(91,141,239,.08), transparent 60%);
 }
+/* 电影感页面氛围光（铺整页顶部，克制） */
+.bg-cinema {
+  background:
+    radial-gradient(1100px 520px at 16% -10%, rgba(124,92,255,.20), transparent 60%),
+    radial-gradient(900px 480px at 90% 0%, rgba(91,141,239,.13), transparent 60%);
+}
+/* 玻璃卡（半透 + 背景模糊） */
+.glass { background: rgba(23,23,28,.62); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+/* 卡片悬停微抬升 + 品牌描边光 */
+.card-lift { transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; }
+.card-lift:hover { transform: translateY(-3px); border-color: rgba(124,92,255,.5); box-shadow: 0 14px 44px -14px rgba(124,92,255,.42); }
+/* 渐变文字（标题点睛） */
+.text-grad { background: linear-gradient(92deg,#CFC4FF,#7C5CFF 46%,#5B8DEF); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* 渐变描边/背景 */
+.bg-grad-brand { background: linear-gradient(120deg,#7C5CFF,#5B8DEF); }
+/* 横向自动滚动展示带 */
+@keyframes marquee { from { transform: translateX(0) } to { transform: translateX(-50%) } }
+.marquee { animation: marquee 48s linear infinite; will-change: transform; }
+.marquee:hover { animation-play-state: paused; }
+
 /* 细滚动条，贴深色 */
 *::-webkit-scrollbar { width: 10px; height: 10px; }
 *::-webkit-scrollbar-thumb { background: #26262E; border-radius: 6px; }
 *::-webkit-scrollbar-thumb:hover { background: #2f2f3a; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api, Project, SeriesIn } from '../api/client'
 import { GenreTemplatePicker, Tpl } from '../components/GenreTemplatePicker'
 import { ProjectCard } from '../components/ProjectCard'
@@ -11,7 +11,12 @@ export default function TemplateStudio() {
   const [f, setF] = useState<SeriesIn>({ idea: '', name: '', genre: '都市爽剧/重生逆袭', n_episodes: 4, shots_per_ep: 36, width: 480, height: 832, shot_seconds: 5, steps: 20 })
   const [recent, setRecent] = useState<Project[]>([])
   const [busy, setBusy] = useState(false)
+  const [params] = useSearchParams()
   useEffect(() => { api.projects().then(ps => setRecent(ps.slice(0, 4))).catch(() => {}) }, [])
+  useEffect(() => {
+    const idea = params.get('idea'); const genre = params.get('genre')
+    if (idea || genre) setF(prev => ({ ...prev, ...(idea ? { idea } : {}), ...(genre ? { genre } : {}) }))
+  }, [params])
   const pick = (t: Tpl) => setF({ ...f, idea: t.idea, genre: t.genre })
   const set = (k: keyof SeriesIn, v: string | number) => setF({ ...f, [k]: v })
   const submit = async () => {
