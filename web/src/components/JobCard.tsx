@@ -22,6 +22,7 @@ export function JobCard({ job, onRetry, onChanged }: { job: Job; onRetry: (id: n
   const [line, setLine] = useState('')
   const [voice, setVoice] = useState(VOICES[0].id)
   const [busy, setBusy] = useState(false)
+  const [suggesting, setSuggesting] = useState(false)
   const done = job.status === 'succeeded' && job.result_path
   // 续接是原子替换、路径不变，用 updated_at 破浏览器缓存
   const url = done ? api.media(job.result_path!) + (job.updated_at ? `?v=${encodeURIComponent(job.updated_at)}` : '') : null
@@ -42,6 +43,13 @@ export function JobCard({ job, onRetry, onChanged }: { job: Job; onRetry: (id: n
     try { await api.undoAppend(job.id); onChanged?.() }
     catch (e) { alert('撤销失败：' + String(e)) }
     finally { setBusy(false) }
+  }
+  const suggest = async () => {
+    if (suggesting) return
+    setSuggesting(true)
+    try { const r = await api.suggestPrompt(job.id); if (r.prompt) setCont(r.prompt) }
+    catch (e) { alert('AI 建议失败：' + String(e)) }
+    finally { setSuggesting(false) }
   }
 
   const pill = 'inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs bg-surface2 text-sub border border-line hover:text-ink hover:border-brand/50 transition-colors'
@@ -96,6 +104,10 @@ export function JobCard({ job, onRetry, onChanged }: { job: Job; onRetry: (id: n
         </div>
         {showForm && done && (
           <div className="mt-2 space-y-2">
+            <button onClick={suggest} disabled={suggesting}
+              className="text-xs text-brand hover:underline disabled:opacity-50">
+              {suggesting ? '✨ AI 看末帧思考中…' : '✨ 让 AI 看末帧帮想续接'}
+            </button>
             <textarea rows={2} value={cont} onChange={e => setCont(e.target.value)}
               placeholder="续接的新内容(运镜/动作/剧情)，会从本片末帧接着生成"
               className="w-full rounded-lg bg-surface2 border border-line px-2 py-1.5 text-xs text-ink placeholder:text-sub focus:border-brand/50 outline-none resize-none" />

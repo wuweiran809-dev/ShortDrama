@@ -40,14 +40,12 @@ def save_reference_asset(con, storage, owner_id, data, filename, *, mime=None, a
     return aid
 
 
-def save_last_frame_asset(con, storage, owner_id, video_rel, *, filename, asset_type="keyframe"):
-    """抽 video_rel(相对 storage.root) 的「末帧」→ 存成 keyframe image asset，返回 asset_id；失败 None。
-    续接(剧集 continuation_pass / 专业模式 append)共用这一份。"""
+def extract_last_frame_bytes(storage, video_rel):
+    """抽 video_rel(相对 storage.root) 的「末帧」PNG bytes(不建资产)；失败 None。"""
     vid_abs = os.path.join(storage.root, video_rel)
     if not os.path.exists(vid_abs):
         return None
     png_tmp = vid_abs + ".lastframe.png"
-    png_data = None
     try:
         for cmd in continuity.last_frame_cmds(vid_abs, png_tmp):
             try:
@@ -56,14 +54,20 @@ def save_last_frame_asset(con, storage, owner_id, video_rel, *, filename, asset_
                 continue
             if r.returncode == 0 and os.path.exists(png_tmp) and os.path.getsize(png_tmp) > 0:
                 with open(png_tmp, "rb") as f:
-                    png_data = f.read()
-                break
+                    return f.read()
     finally:
         if os.path.exists(png_tmp):
             try:
                 os.remove(png_tmp)
             except Exception:
                 pass
+    return None
+
+
+def save_last_frame_asset(con, storage, owner_id, video_rel, *, filename, asset_type="keyframe"):
+    """抽 video_rel 的「末帧」→ 存成 keyframe image asset，返回 asset_id；失败 None。
+    续接(剧集 continuation_pass / 专业模式 append)共用这一份。"""
+    png_data = extract_last_frame_bytes(storage, video_rel)
     if not png_data:
         return None
     aid = insert_returning_id(

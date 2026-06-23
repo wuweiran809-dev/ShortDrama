@@ -33,3 +33,11 @@ def gen_narration(synopsis, shots, seconds):
 def gen_dialogue(synopsis, character_bible, seconds):
     return (_call("/dialogue", {"synopsis": synopsis, "character_bible": character_bible, "seconds": seconds},
                   timeout=300).get("lines", []))
+
+
+def suggest_continuation(image_bytes, prompt, lang="zh"):
+    """让导演看着末帧(image_bytes，可空)建议一句续接提示词。"""
+    import base64
+    body = {"image_b64": base64.b64encode(image_bytes).decode() if image_bytes else "",
+            "prompt": prompt or "", "lang": lang}
+    return _call("/suggest", body, timeout=200).get("prompt", "")

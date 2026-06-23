@@ -9,6 +9,7 @@ POST /shotplan {synopsis|idea, character_bible?, n_shots?, mode?, seconds?, styl
 GET  /health
 env: DIRECTOR_TOKEN DIRECTOR_MODEL(默认 gpt-5.5) DIRECTOR_PORT(默认 18900) CODEX_BIN CODEX_HOME CODEX_CWD
 """
+import base64
 import json
 import os
 import subprocess
@@ -72,6 +73,10 @@ DIALOGUE_SCHEMA = {
                        "gender": {"type": "string", "enum": ["male", "female", "narrator"]},
                        "text": {"type": "string", "description": "中文台词/旁白，一句"}}}}},
 }
+SUGGEST_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["prompt"],
+    "properties": {"prompt": {"type": "string", "description": "一句可直接用于 Wan2.2 图生视频(i2v)的续接画面提示词"}},
+}
 
 
 def _extract(text, key):
@@ -91,17 +96,19 @@ def _extract(text, key):
     return best
 
 
-def codex_json(prompt, schema, key, timeout=400):
+def codex_json(prompt, schema, key, timeout=400, image_path=None):
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
         json.dump(schema, f)
         sp = f.name
     env = dict(os.environ)
     env["CODEX_HOME"] = CODEX_HOME
+    args = [CODEX_BIN, "exec", "--dangerously-bypass-approvals-and-sandbox", "--skip-git-repo-check",
+            "--output-schema", sp, "-m", MODEL]
+    if image_path:
+        args += ["-i", image_path]   # gpt-5.5 多模态：把末帧附给模型
+    args.append(prompt)
     try:
-        out = subprocess.run(
-            [CODEX_BIN, "exec", "--dangerously-bypass-approvals-and-sandbox", "--skip-git-repo-check",
-             "--output-schema", sp, "-m", MODEL, prompt],
-            env=env, cwd=CODEX_CWD, capture_output=True, text=True, timeout=timeout)
+        out = subprocess.run(args, env=env, cwd=CODEX_CWD, capture_output=True, text=True, timeout=timeout)
     finally:
         os.unlink(sp)
     data = _extract(out.stdout, key)
@@ -188,6 +195,33 @@ def gen_dialogue(b):
     return codex_json(p, DIALOGUE_SCHEMA, "lines", timeout=240)
 
 
+def gen_suggest(b):
+    """看着【末帧】图片，给一句 Wan i2v 续接提示词。image_b64 缺失则退化为纯文本续写。"""
+    img_b64 = b.get("image_b64") or ""
+    prev = (b.get("prompt") or "").strip()
+    img_path = None
+    if img_b64:
+        with tempfile.NamedTemporaryFile("wb", suffix=".png", delete=False) as f:
+            f.write(base64.b64decode(img_b64))
+            img_path = f.name
+    saw = bool(img_path)
+    head = ("这是一个视频片段的【最后一帧】画面。" if saw
+            else "下面给一段视频续写下一段画面。")
+    p = (f"{head}请给出一句可直接用于 Wan2.2 图生视频(i2v)的【续接】画面提示词："
+         f"单一镜头运动、动作连贯自然、真实节奏(不要慢动作/静止/倒放)，主体与场景延续当前画面、富有张力。"
+         f"上一段画面提示词参考：{prev or '（无）'}。只输出 JSON。")
+    try:
+        res = codex_json(p, SUGGEST_SCHEMA, "prompt", timeout=200, image_path=img_path)
+    finally:
+        if img_path:
+            try:
+                os.unlink(img_path)
+            except Exception:
+                pass
+    res["saw_frame"] = saw
+    return res
+
+
 class TS(ThreadingMixIn, HTTPServer):
     daemon_threads = True
 
@@ -223,6 +257,8 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, gen_narration(body))
             if self.path == "/dialogue":
                 return self._send(200, gen_dialogue(body))
+            if self.path == "/suggest":
+                return self._send(200, gen_suggest(body))
             self._send(404, {"error": "not found"})
         except Exception as e:
             self._send(500, {"error": str(e)[:600]})

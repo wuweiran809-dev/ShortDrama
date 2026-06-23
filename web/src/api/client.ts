@@ -112,6 +112,8 @@ export const api = {
     fetch(`/api/jobs/${id}/append`, opts(body)).then(j<{ segment_id: number; source_id: number }>),
   undoAppend: (id: number) =>
     fetch(`/api/jobs/${id}/undo-append`, opts({}, 'POST')).then(j<{ ok: boolean }>),
+  suggestPrompt: (id: number) =>
+    fetch(`/api/jobs/${id}/suggest-prompt`, opts({}, 'POST')).then(j<{ prompt: string }>),
 
   // 角色定妆照上传/更换
   uploadCharacterPhoto: (cid: number, file: File) => {

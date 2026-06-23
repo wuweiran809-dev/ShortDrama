@@ -75,3 +75,22 @@ def test_mux_audio_single_track_filtergraph():
     from app import append as A
     src = inspect.getsource(A._mux_audio)
     assert "adelay" in src and "amix" in src
+
+
+def test_director_suggest_builds_image_body(monkeypatch):
+    """P2: director.suggest_continuation 把末帧 base64 + 上一段提示词发到 /suggest。"""
+    import base64
+    from app import director
+    captured = {}
+
+    def fake_call(path, body, timeout=400):
+        captured["path"] = path
+        captured["body"] = body
+        return {"prompt": "she turns and walks forward, camera pushes in"}
+
+    monkeypatch.setattr(director, "_call", fake_call)
+    out = director.suggest_continuation(b"\x89PNGfake", "old prompt")
+    assert out == "she turns and walks forward, camera pushes in"
+    assert captured["path"] == "/suggest"
+    assert captured["body"]["image_b64"] == base64.b64encode(b"\x89PNGfake").decode()
+    assert captured["body"]["prompt"] == "old prompt"

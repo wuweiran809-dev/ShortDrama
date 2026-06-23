@@ -203,6 +203,28 @@ def undo_append(jid: int, request: Request, con=Depends(get_con), u=Depends(curr
     return {"ok": True}
 
 
+@router.post("/api/jobs/{jid}/suggest-prompt")
+def suggest_prompt(jid: int, request: Request, con=Depends(get_con), u=Depends(current_user)):
+    """让 AI 看着本片末帧，建议一句续接提示词(可编辑)。"""
+    j = con.execute("SELECT * FROM jobs WHERE id=?", (jid,)).fetchone()
+    if not j:
+        raise HTTPException(404, "not found")
+    if u["role"] != "admin" and j["owner_id"] != u["id"]:
+        raise HTTPException(403, "forbidden")
+    if j["status"] != "succeeded" or not j["result_path"]:
+        raise HTTPException(400, "no finished clip")
+    from app.assets import extract_last_frame_bytes
+    from app import director
+    png = extract_last_frame_bytes(request.app.state.storage, j["result_path"])
+    if not png:
+        raise HTTPException(422, "failed to extract last frame")
+    try:
+        suggestion = director.suggest_continuation(png, j["prompt"] or "")
+    except Exception as e:
+        raise HTTPException(502, "suggest failed: " + str(e)[:200])
+    return {"prompt": suggestion}
+
+
 class UserIn(BaseModel):
     username: str
     password: str
