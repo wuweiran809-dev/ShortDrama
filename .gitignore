@@ -1,0 +1,51 @@
+# === Secrets / environment ===
+.env
+.env.*
+*.env
+
+# === Large data, DB, generated media (do NOT version) ===
+/data/
+/pgdata/
+/*.sql
+
+# === Python ===
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# === Node / frontend build artifacts ===
+node_modules/
+dist/
+build/
+.next/
+.cache/
+*.log
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# === OS / editor ===
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# director-agent runtime HOME (state, secrets, sqlite, plugins, embedded .git)
+/director-agent/home/
+
+# defense-in-depth: secrets / local state
+auth.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db

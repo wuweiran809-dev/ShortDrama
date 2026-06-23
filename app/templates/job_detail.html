@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block body %}<h3>任务 #{{j.id}} — {{j.status}}</h3>
+<p>{{j.mode}} · {{j.width}}x{{j.height}} · L{{j.length}} · steps{{j.steps}} · seed{{j.seed}}</p>
+<p><b>prompt:</b> {{j.prompt}}</p>
+{% if j.status=='succeeded' and j.result_path %}
+<video src="/media/{{j.result_path}}" controls width=480></video>
+<p><a href="/media/{{j.result_path}}">下载 mp4</a></p>{% endif %}
+{% if j.error_msg %}<p style="color:red">错误: {{j.error_msg}}</p>{% endif %}
+<form method="post" onsubmit="event.preventDefault();fetch('/api/jobs/{{j.id}}/retry',{method:'POST'}).then(()=>location.reload())"><button>重试</button></form>
+<p><a href="/">← 返回列表</a></p>{% endblock %}

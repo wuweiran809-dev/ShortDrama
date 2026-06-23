@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% block body %}<h3>预设管理</h3>
+<form id="np">名称<input name="name"> 模式<select name="mode"><option>t2v</option><option>i2v</option></select>
+宽<input name="width" value="720" size=5>高<input name="height" value="1280" size=5>帧<input name="length" value="49" size=4>步<input name="steps" value="4" size=4>
+<button>新建</button></form>
+<table border=1 id="t"><tr><th>id</th><th>名称</th><th>模式</th><th>尺寸</th><th>帧/步</th><th>操作</th></tr></table>
+<script>
+const t = document.getElementById('t');
+async function load() {
+  [...t.querySelectorAll('tr:not(:first-child)')].forEach(r => r.remove());
+  const ps = await (await fetch('/api/presets')).json();
+  ps.forEach(p => t.insertAdjacentHTML('beforeend',
+    `<tr><td>${p.id}</td><td>${p.name}</td><td>${p.mode}</td><td>${p.width}x${p.height}</td><td>${p.length}/${p.steps}</td><td><button onclick="del(${p.id})">删</button></td></tr>`));
+}
+async function del(id) { await fetch('/api/presets/' + id, { method: 'DELETE' }); load(); }
+document.getElementById('np').addEventListener('submit', async e => {
+  e.preventDefault(); const fd = new FormData(e.target);
+  const r = await fetch('/api/presets', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: fd.get('name'), mode: fd.get('mode'), width: +fd.get('width'), height: +fd.get('height'), length: +fd.get('length'), steps: +fd.get('steps') }) });
+  if (!r.ok) alert('失败: ' + (await r.text())); e.target.reset(); load();
+});
+load();
+</script>{% endblock %}

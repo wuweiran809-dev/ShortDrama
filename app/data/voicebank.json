@@ -1,0 +1,1046 @@
+[
+{
+"id": "female_SSB0139",
+"gender": "female",
+"name": "女声 01",
+"f0": 169.6
+},
+{
+"id": "female_SSB0817",
+"gender": "female",
+"name": "女声 02",
+"f0": 174.5
+},
+{
+"id": "female_SSB0590",
+"gender": "female",
+"name": "女声 03",
+"f0": 175.0
+},
+{
+"id": "female_SSB1448",
+"gender": "female",
+"name": "女声 04",
+"f0": 175.0
+},
+{
+"id": "female_SSB1935",
+"gender": "female",
+"name": "女声 05",
+"f0": 175.0
+},
+{
+"id": "female_SSB0609",
+"gender": "female",
+"name": "女声 06",
+"f0": 177.8
+},
+{
+"id": "female_SSB0887",
+"gender": "female",
+"name": "女声 07",
+"f0": 179.3
+},
+{
+"id": "female_SSB0407",
+"gender": "female",
+"name": "女声 08",
+"f0": 182.2
+},
+{
+"id": "female_SSB0307",
+"gender": "female",
+"name": "女声 09",
+"f0": 188.5
+},
+{
+"id": "female_SSB1091",
+"gender": "female",
+"name": "女声 10",
+"f0": 189.3
+},
+{
+"id": "female_SSB0539",
+"gender": "female",
+"name": "女声 11",
+"f0": 190.1
+},
+{
+"id": "female_SSB1624",
+"gender": "female",
+"name": "女声 12",
+"f0": 190.1
+},
+{
+"id": "female_SSB0038",
+"gender": "female",
+"name": "女声 13",
+"f0": 191.7
+},
+{
+"id": "female_SSB0261",
+"gender": "female",
+"name": "女声 14",
+"f0": 193.4
+},
+{
+"id": "female_SSB0671",
+"gender": "female",
+"name": "女声 15",
+"f0": 193.4
+},
+{
+"id": "female_SSB1891",
+"gender": "female",
+"name": "女声 16",
+"f0": 193.4
+},
+{
+"id": "female_SSB0122",
+"gender": "female",
+"name": "女声 17",
+"f0": 193.5
+},
+{
+"id": "female_SSB0197",
+"gender": "female",
+"name": "女声 18",
+"f0": 194.3
+},
+{
+"id": "female_SSB1585",
+"gender": "female",
+"name": "女声 19",
+"f0": 195.1
+},
+{
+"id": "female_SSB0288",
+"gender": "female",
+"name": "女声 20",
+"f0": 200.5
+},
+{
+"id": "female_SSB0354",
+"gender": "female",
+"name": "女声 21",
+"f0": 200.5
+},
+{
+"id": "female_SSB1050",
+"gender": "female",
+"name": "女声 22",
+"f0": 202.3
+},
+{
+"id": "female_SSB0748",
+"gender": "female",
+"name": "女声 23",
+"f0": 204.2
+},
+{
+"id": "female_SSB1055",
+"gender": "female",
+"name": "女声 24",
+"f0": 204.2
+},
+{
+"id": "female_SSB0016",
+"gender": "female",
+"name": "女声 25",
+"f0": 205.1
+},
+{
+"id": "female_SSB0341",
+"gender": "female",
+"name": "女声 26",
+"f0": 206.1
+},
+{
+"id": "female_SSB0607",
+"gender": "female",
+"name": "女声 27",
+"f0": 206.1
+},
+{
+"id": "female_SSB1392",
+"gender": "female",
+"name": "女声 28",
+"f0": 206.1
+},
+{
+"id": "female_SSB1408",
+"gender": "female",
+"name": "女声 29",
+"f0": 206.1
+},
+{
+"id": "female_SSB1555",
+"gender": "female",
+"name": "女声 30",
+"f0": 206.1
+},
+{
+"id": "female_SSB0534",
+"gender": "female",
+"name": "女声 31",
+"f0": 209.0
+},
+{
+"id": "female_SSB1341",
+"gender": "female",
+"name": "女声 32",
+"f0": 209.0
+},
+{
+"id": "female_SSB0686",
+"gender": "female",
+"name": "女声 33",
+"f0": 210.0
+},
+{
+"id": "female_SSB0935",
+"gender": "female",
+"name": "女声 34",
+"f0": 210.5
+},
+{
+"id": "female_SSB0395",
+"gender": "female",
+"name": "女声 35",
+"f0": 211.0
+},
+{
+"id": "female_SSB0080",
+"gender": "female",
+"name": "女声 36",
+"f0": 212.0
+},
+{
+"id": "female_SSB0009",
+"gender": "female",
+"name": "女声 37",
+"f0": 214.1
+},
+{
+"id": "female_SSB0057",
+"gender": "female",
+"name": "女声 38",
+"f0": 214.1
+},
+{
+"id": "female_SSB0710",
+"gender": "female",
+"name": "女声 39",
+"f0": 216.2
+},
+{
+"id": "female_SSB0112",
+"gender": "female",
+"name": "女声 40",
+"f0": 218.3
+},
+{
+"id": "female_SSB0599",
+"gender": "female",
+"name": "女声 41",
+"f0": 218.3
+},
+{
+"id": "female_SSB0786",
+"gender": "female",
+"name": "女声 42",
+"f0": 218.3
+},
+{
+"id": "female_SSB1056",
+"gender": "female",
+"name": "女声 43",
+"f0": 219.4
+},
+{
+"id": "female_SSB1253",
+"gender": "female",
+"name": "女声 44",
+"f0": 219.4
+},
+{
+"id": "female_SSB0851",
+"gender": "female",
+"name": "女声 45",
+"f0": 220.5
+},
+{
+"id": "female_SSB1828",
+"gender": "female",
+"name": "女声 46",
+"f0": 220.5
+},
+{
+"id": "female_SSB1846",
+"gender": "female",
+"name": "女声 47",
+"f0": 220.5
+},
+{
+"id": "female_SSB0482",
+"gender": "female",
+"name": "女声 48",
+"f0": 222.7
+},
+{
+"id": "female_SSB0778",
+"gender": "female",
+"name": "女声 49",
+"f0": 222.7
+},
+{
+"id": "female_SSB1567",
+"gender": "female",
+"name": "女声 50",
+"f0": 222.7
+},
+{
+"id": "female_SSB0426",
+"gender": "female",
+"name": "女声 51",
+"f0": 225.0
+},
+{
+"id": "female_SSB0915",
+"gender": "female",
+"name": "女声 52",
+"f0": 225.0
+},
+{
+"id": "female_SSB0578",
+"gender": "female",
+"name": "女声 53",
+"f0": 226.2
+},
+{
+"id": "female_SSB0570",
+"gender": "female",
+"name": "女声 54",
+"f0": 227.3
+},
+{
+"id": "female_SSB0632",
+"gender": "female",
+"name": "女声 55",
+"f0": 227.3
+},
+{
+"id": "female_SSB0606",
+"gender": "female",
+"name": "女声 56",
+"f0": 228.5
+},
+{
+"id": "female_SSB0033",
+"gender": "female",
+"name": "女声 57",
+"f0": 228.6
+},
+{
+"id": "female_SSB0502",
+"gender": "female",
+"name": "女声 58",
+"f0": 229.7
+},
+{
+"id": "female_SSB1832",
+"gender": "female",
+"name": "女声 59",
+"f0": 229.7
+},
+{
+"id": "female_SSB0011",
+"gender": "female",
+"name": "女声 60",
+"f0": 232.1
+},
+{
+"id": "female_SSB0339",
+"gender": "female",
+"name": "女声 61",
+"f0": 232.1
+},
+{
+"id": "female_SSB0342",
+"gender": "female",
+"name": "女声 62",
+"f0": 232.1
+},
+{
+"id": "female_SSB0379",
+"gender": "female",
+"name": "女声 63",
+"f0": 234.6
+},
+{
+"id": "female_SSB0565",
+"gender": "female",
+"name": "女声 64",
+"f0": 234.6
+},
+{
+"id": "female_SSB0594",
+"gender": "female",
+"name": "女声 65",
+"f0": 234.6
+},
+{
+"id": "female_SSB0668",
+"gender": "female",
+"name": "女声 66",
+"f0": 234.6
+},
+{
+"id": "female_SSB1218",
+"gender": "female",
+"name": "女声 67",
+"f0": 234.6
+},
+{
+"id": "female_SSB1431",
+"gender": "female",
+"name": "女声 68",
+"f0": 234.6
+},
+{
+"id": "female_SSB0780",
+"gender": "female",
+"name": "女声 69",
+"f0": 237.1
+},
+{
+"id": "female_SSB1699",
+"gender": "female",
+"name": "女声 70",
+"f0": 237.2
+},
+{
+"id": "female_SSB0145",
+"gender": "female",
+"name": "女声 71",
+"f0": 238.4
+},
+{
+"id": "female_SSB0193",
+"gender": "female",
+"name": "女声 72",
+"f0": 239.7
+},
+{
+"id": "female_SSB0427",
+"gender": "female",
+"name": "女声 73",
+"f0": 239.7
+},
+{
+"id": "female_SSB0871",
+"gender": "female",
+"name": "女声 74",
+"f0": 239.7
+},
+{
+"id": "female_SSB1125",
+"gender": "female",
+"name": "女声 75",
+"f0": 239.7
+},
+{
+"id": "female_SSB1131",
+"gender": "female",
+"name": "女声 76",
+"f0": 239.7
+},
+{
+"id": "female_SSB1939",
+"gender": "female",
+"name": "女声 77",
+"f0": 239.7
+},
+{
+"id": "female_SSB0470",
+"gender": "female",
+"name": "女声 78",
+"f0": 241.0
+},
+{
+"id": "female_SSB0758",
+"gender": "female",
+"name": "女声 79",
+"f0": 241.0
+},
+{
+"id": "female_SSB0760",
+"gender": "female",
+"name": "女声 80",
+"f0": 241.0
+},
+{
+"id": "female_SSB1837",
+"gender": "female",
+"name": "女声 81",
+"f0": 241.0
+},
+{
+"id": "female_SSB0043",
+"gender": "female",
+"name": "女声 82",
+"f0": 242.3
+},
+{
+"id": "female_SSB0200",
+"gender": "female",
+"name": "女声 83",
+"f0": 242.3
+},
+{
+"id": "female_SSB0246",
+"gender": "female",
+"name": "女声 84",
+"f0": 242.3
+},
+{
+"id": "female_SSB0267",
+"gender": "female",
+"name": "女声 85",
+"f0": 242.3
+},
+{
+"id": "female_SSB0700",
+"gender": "female",
+"name": "女声 86",
+"f0": 242.3
+},
+{
+"id": "female_SSB0385",
+"gender": "female",
+"name": "女声 87",
+"f0": 243.7
+},
+{
+"id": "female_SSB1650",
+"gender": "female",
+"name": "女声 88",
+"f0": 243.8
+},
+{
+"id": "female_SSB0588",
+"gender": "female",
+"name": "女声 89",
+"f0": 245.0
+},
+{
+"id": "female_SSB1759",
+"gender": "female",
+"name": "女声 90",
+"f0": 245.0
+},
+{
+"id": "female_SSB0012",
+"gender": "female",
+"name": "女声 91",
+"f0": 247.8
+},
+{
+"id": "female_SSB0746",
+"gender": "female",
+"name": "女声 92",
+"f0": 247.8
+},
+{
+"id": "female_SSB0987",
+"gender": "female",
+"name": "女声 93",
+"f0": 247.8
+},
+{
+"id": "female_SSB1024",
+"gender": "female",
+"name": "女声 94",
+"f0": 247.8
+},
+{
+"id": "female_SSB1161",
+"gender": "female",
+"name": "女声 95",
+"f0": 247.8
+},
+{
+"id": "female_SSB1918",
+"gender": "female",
+"name": "女声 96",
+"f0": 247.8
+},
+{
+"id": "female_SSB0720",
+"gender": "female",
+"name": "女声 97",
+"f0": 250.6
+},
+{
+"id": "female_SSB0737",
+"gender": "female",
+"name": "女声 98",
+"f0": 250.6
+},
+{
+"id": "female_SSB1575",
+"gender": "female",
+"name": "女声 99",
+"f0": 250.6
+},
+{
+"id": "female_SSB1607",
+"gender": "female",
+"name": "女声 100",
+"f0": 250.6
+},
+{
+"id": "female_SSB1625",
+"gender": "female",
+"name": "女声 101",
+"f0": 250.6
+},
+{
+"id": "female_SSB0005",
+"gender": "female",
+"name": "女声 102",
+"f0": 253.4
+},
+{
+"id": "female_SSB0315",
+"gender": "female",
+"name": "女声 103",
+"f0": 253.4
+},
+{
+"id": "female_SSB0913",
+"gender": "female",
+"name": "女声 104",
+"f0": 256.4
+},
+{
+"id": "female_SSB1377",
+"gender": "female",
+"name": "女声 105",
+"f0": 256.4
+},
+{
+"id": "female_SSB1385",
+"gender": "female",
+"name": "女声 106",
+"f0": 256.4
+},
+{
+"id": "female_SSB1711",
+"gender": "female",
+"name": "女声 107",
+"f0": 259.4
+},
+{
+"id": "female_SSB1806",
+"gender": "female",
+"name": "女声 108",
+"f0": 259.4
+},
+{
+"id": "female_SSB1878",
+"gender": "female",
+"name": "女声 109",
+"f0": 261.0
+},
+{
+"id": "female_SSB0309",
+"gender": "female",
+"name": "女声 110",
+"f0": 262.5
+},
+{
+"id": "female_SSB0380",
+"gender": "female",
+"name": "女声 111",
+"f0": 262.5
+},
+{
+"id": "female_SSB0751",
+"gender": "female",
+"name": "女声 112",
+"f0": 262.5
+},
+{
+"id": "female_SSB0794",
+"gender": "female",
+"name": "女声 113",
+"f0": 262.5
+},
+{
+"id": "female_SSB1204",
+"gender": "female",
+"name": "女声 114",
+"f0": 262.5
+},
+{
+"id": "female_SSB1437",
+"gender": "female",
+"name": "女声 115",
+"f0": 262.5
+},
+{
+"id": "female_SSB1670",
+"gender": "female",
+"name": "女声 116",
+"f0": 262.5
+},
+{
+"id": "female_SSB1221",
+"gender": "female",
+"name": "女声 117",
+"f0": 264.1
+},
+{
+"id": "female_SSB1320",
+"gender": "female",
+"name": "女声 118",
+"f0": 264.1
+},
+{
+"id": "female_SSB1563",
+"gender": "female",
+"name": "女声 119",
+"f0": 264.2
+},
+{
+"id": "female_SSB0415",
+"gender": "female",
+"name": "女声 120",
+"f0": 265.7
+},
+{
+"id": "female_SSB0435",
+"gender": "female",
+"name": "女声 121",
+"f0": 265.7
+},
+{
+"id": "female_SSB0601",
+"gender": "female",
+"name": "女声 122",
+"f0": 265.7
+},
+{
+"id": "female_SSB0666",
+"gender": "female",
+"name": "女声 123",
+"f0": 265.7
+},
+{
+"id": "female_SSB1393",
+"gender": "female",
+"name": "女声 124",
+"f0": 265.7
+},
+{
+"id": "female_SSB0133",
+"gender": "female",
+"name": "女声 125",
+"f0": 268.9
+},
+{
+"id": "female_SSB1115",
+"gender": "female",
+"name": "女声 126",
+"f0": 268.9
+},
+{
+"id": "female_SSB0723",
+"gender": "female",
+"name": "女声 127",
+"f0": 270.6
+},
+{
+"id": "female_SSB0299",
+"gender": "female",
+"name": "女声 128",
+"f0": 272.2
+},
+{
+"id": "female_SSB0338",
+"gender": "female",
+"name": "女声 129",
+"f0": 272.2
+},
+{
+"id": "female_SSB1593",
+"gender": "female",
+"name": "女声 130",
+"f0": 272.2
+},
+{
+"id": "female_SSB1686",
+"gender": "female",
+"name": "女声 131",
+"f0": 272.2
+},
+{
+"id": "female_SSB1956",
+"gender": "female",
+"name": "女声 132",
+"f0": 272.2
+},
+{
+"id": "female_SSB0287",
+"gender": "female",
+"name": "女声 133",
+"f0": 275.6
+},
+{
+"id": "female_SSB1108",
+"gender": "female",
+"name": "女声 134",
+"f0": 275.6
+},
+{
+"id": "female_SSB1138",
+"gender": "female",
+"name": "女声 135",
+"f0": 275.6
+},
+{
+"id": "female_SSB0382",
+"gender": "female",
+"name": "女声 136",
+"f0": 279.1
+},
+{
+"id": "female_SSB1096",
+"gender": "female",
+"name": "女声 137",
+"f0": 279.1
+},
+{
+"id": "female_SSB1366",
+"gender": "female",
+"name": "女声 138",
+"f0": 279.1
+},
+{
+"id": "female_SSB0394",
+"gender": "female",
+"name": "女声 139",
+"f0": 280.9
+},
+{
+"id": "female_SSB0762",
+"gender": "female",
+"name": "女声 140",
+"f0": 282.7
+},
+{
+"id": "female_SSB1203",
+"gender": "female",
+"name": "女声 141",
+"f0": 282.7
+},
+{
+"id": "female_SSB0614",
+"gender": "female",
+"name": "女声 142",
+"f0": 286.4
+},
+{
+"id": "female_SSB1064",
+"gender": "female",
+"name": "女声 143",
+"f0": 286.4
+},
+{
+"id": "female_SSB0149",
+"gender": "female",
+"name": "女声 144",
+"f0": 290.1
+},
+{
+"id": "female_SSB0018",
+"gender": "female",
+"name": "女声 145",
+"f0": 294.0
+},
+{
+"id": "female_SSB0323",
+"gender": "female",
+"name": "女声 146",
+"f0": 294.0
+},
+{
+"id": "female_SSB1072",
+"gender": "female",
+"name": "女声 147",
+"f0": 298.0
+},
+{
+"id": "female_SSB0366",
+"gender": "female",
+"name": "女声 148",
+"f0": 306.2
+},
+{
+"id": "female_SSB1008",
+"gender": "female",
+"name": "女声 149",
+"f0": 306.2
+},
+{
+"id": "female_SSB0393",
+"gender": "female",
+"name": "女声 150",
+"f0": 310.6
+},
+{
+"id": "female_SSB0919",
+"gender": "female",
+"name": "女声 151",
+"f0": 319.6
+},
+{
+"id": "male_SSB0623",
+"gender": "male",
+"name": "男声 01",
+"f0": 106.5
+},
+{
+"id": "male_SSB1136",
+"gender": "male",
+"name": "男声 02",
+"f0": 108.1
+},
+{
+"id": "male_SSB1383",
+"gender": "male",
+"name": "男声 03",
+"f0": 117.9
+},
+{
+"id": "male_SSB1100",
+"gender": "male",
+"name": "男声 04",
+"f0": 120.5
+},
+{
+"id": "male_SSB1831",
+"gender": "male",
+"name": "男声 05",
+"f0": 124.6
+},
+{
+"id": "male_SSB0375",
+"gender": "male",
+"name": "男声 06",
+"f0": 132.0
+},
+{
+"id": "male_SSB0073",
+"gender": "male",
+"name": "男声 07",
+"f0": 135.3
+},
+{
+"id": "male_SSB0316",
+"gender": "male",
+"name": "男声 08",
+"f0": 136.1
+},
+{
+"id": "male_SSB0603",
+"gender": "male",
+"name": "男声 09",
+"f0": 136.1
+},
+{
+"id": "male_SSB1020",
+"gender": "male",
+"name": "男声 10",
+"f0": 136.1
+},
+{
+"id": "male_SSB1630",
+"gender": "male",
+"name": "男声 11",
+"f0": 136.6
+},
+{
+"id": "male_SSB1863",
+"gender": "male",
+"name": "男声 12",
+"f0": 140.4
+},
+{
+"id": "male_SSB0631",
+"gender": "male",
+"name": "男声 13",
+"f0": 141.3
+},
+{
+"id": "male_SSB0434",
+"gender": "male",
+"name": "男声 14",
+"f0": 142.3
+},
+{
+"id": "male_SSB0535",
+"gender": "male",
+"name": "男声 15",
+"f0": 142.3
+},
+{
+"id": "male_SSB0544",
+"gender": "male",
+"name": "男声 16",
+"f0": 142.3
+},
+{
+"id": "male_SSB0863",
+"gender": "male",
+"name": "男声 17",
+"f0": 142.3
+},
+{
+"id": "male_SSB0241",
+"gender": "male",
+"name": "男声 18",
+"f0": 145.1
+},
+{
+"id": "male_SSB0966",
+"gender": "male",
+"name": "男声 19",
+"f0": 145.1
+},
+{
+"id": "male_SSB0273",
+"gender": "male",
+"name": "男声 20",
+"f0": 147.5
+},
+{
+"id": "male_SSB0629",
+"gender": "male",
+"name": "男声 21",
+"f0": 157.5
+},
+{
+"id": "male_SSB0784",
+"gender": "male",
+"name": "男声 22",
+"f0": 157.5
+},
+{
+"id": "male_SSB1684",
+"gender": "male",
+"name": "男声 23",
+"f0": 164.6
+}
+]

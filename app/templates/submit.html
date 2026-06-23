@@ -1,0 +1,39 @@
+{% extends "base.html" %}{% block body %}<h3>提交任务</h3>
+<form id="f">
+模式 <select id="mode" onchange="onMode()"><option>t2v</option><option>i2v</option></select>
+预设 <select id="preset" onchange="applyPreset()"></select><br><br>
+<div id="i2vbox" style="display:none">关键帧 <input type="file" id="keyframe" accept="image/*"><br><br></div>
+<textarea id="prompt" placeholder="正向提示词" rows=3 style="width:100%"></textarea><br>
+尺寸 <input id="width" value="720" size=5>x<input id="height" value="1280" size=5>
+帧数<input id="length" value="49" size=4> 步数<input id="steps" value="4" size=4> seed<input id="seed" value="0" size=6>
+<br><br><button>提交</button></form>
+<script>
+const g = id => document.getElementById(id);
+let presets = [];
+async function loadPresets() { presets = await (await fetch('/api/presets')).json(); renderPresets(); }
+function renderPresets() {
+  const mode = g('mode').value, sel = g('preset'); sel.innerHTML = '';
+  presets.filter(p => p.mode === mode).forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
+  applyPreset();
+}
+function applyPreset() {
+  const p = presets.find(x => x.id === +g('preset').value); if (!p) return;
+  g('width').value = p.width; g('height').value = p.height; g('length').value = p.length; g('steps').value = p.steps;
+  if (p.default_prompt) g('prompt').value = p.default_prompt;
+}
+function onMode() { g('i2vbox').style.display = g('mode').value === 'i2v' ? 'block' : 'none'; renderPresets(); }
+g('f').addEventListener('submit', async e => {
+  e.preventDefault();
+  const mode = g('mode').value; let input_asset_id = null;
+  if (mode === 'i2v') {
+    const kf = g('keyframe').files[0]; if (!kf) { alert('i2v 需要上传关键帧'); return; }
+    const fd = new FormData(); fd.append('file', kf); fd.append('type', 'keyframe');
+    const ar = await fetch('/api/assets', { method: 'POST', body: fd });
+    if (!ar.ok) { alert('图上传失败'); return; } input_asset_id = (await ar.json()).id;
+  }
+  const body = { mode, prompt: g('prompt').value, width: +g('width').value, height: +g('height').value, length: +g('length').value, steps: +g('steps').value, seed: +g('seed').value, input_asset_id };
+  const r = await fetch('/api/jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (r.ok) location.href = '/'; else alert('提交失败: ' + (await r.text()));
+});
+loadPresets();
+</script>{% endblock %}

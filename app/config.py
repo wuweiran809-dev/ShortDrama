@@ -1,0 +1,48 @@
+import os
+from dataclasses import dataclass
+
+
+@dataclass
+class Settings:
+    db_path: str = ""
+    data_dir: str = ""
+    secret_key: str = ""
+    worker_token: str = ""
+    admin_user: str = ""
+    admin_password: str = ""
+    lease_ttl_sec: int = 1800
+    max_retry: int = 2
+    env: str = "dev"
+    secure_cookies: bool = False
+    storage: str = "local"
+    r2_endpoint: str = ""
+    r2_bucket: str = ""
+    r2_access_key: str = ""
+    r2_secret_key: str = ""
+    r2_public_base: str = ""
+    director_url: str = ""
+    director_token: str = ""
+
+    def __init__(self):
+        self.db_path = os.getenv("DUANJU_DB", "./data/duanju.db")
+        self.data_dir = os.getenv("DUANJU_DATA_DIR", "./data")
+        self.secret_key = os.getenv("DUANJU_SECRET_KEY", "dev-secret")
+        self.worker_token = os.getenv("DUANJU_WORKER_TOKEN", "dev-worker-token")
+        self.admin_user = os.getenv("DUANJU_ADMIN_USER", "admin")
+        self.admin_password = os.getenv("DUANJU_ADMIN_PASSWORD", "admin123")
+        self.lease_ttl_sec = int(os.getenv("DUANJU_LEASE_TTL_SEC", "1800"))
+        self.max_retry = int(os.getenv("DUANJU_MAX_RETRY", "2"))
+        self.env = os.getenv("DUANJU_ENV", "dev")
+        self.secure_cookies = os.getenv("DUANJU_SECURE_COOKIES", "0") == "1"
+        self.storage = os.getenv("DUANJU_STORAGE", "local")          # local | r2 | both
+        self.r2_endpoint = os.getenv("DUANJU_R2_ENDPOINT", "")
+        self.r2_bucket = os.getenv("DUANJU_R2_BUCKET", "")
+        self.r2_access_key = os.getenv("DUANJU_R2_ACCESS_KEY", "")
+        self.r2_secret_key = os.getenv("DUANJU_R2_SECRET_KEY", "")
+        self.r2_public_base = os.getenv("DUANJU_R2_PUBLIC_BASE", "")
+        self.director_url = os.getenv("DUANJU_DIRECTOR_URL", "")       # http://host.docker.internal:18900
+        self.director_token = os.getenv("DUANJU_DIRECTOR_TOKEN", "")
+
+
+def get_settings() -> "Settings":
+    return Settings()

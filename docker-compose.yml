@@ -1,0 +1,48 @@
+# 短剧生产 业务层 —— 在 72.62.247.143(ai.xss16.com) 上隔离共存部署。
+# 自带【独立 Postgres 容器】（数据落在本机 ./pgdata，和宿主现有 PG16/MySQL 完全隔离）。
+# app 只绑 127.0.0.1:8190（nginx 反代）；限额防挤占宿主现有 Superset 等。
+# 启动：docker compose --env-file .env.prod up -d --build
+services:
+  duanju-db:
+    image: postgres:16
+    container_name: duanju-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1g
+
+  duanju-app:
+    build: .
+    image: duanju-business:latest
+    container_name: duanju-business
+    restart: unless-stopped
+    env_file: .env.prod
+    environment:
+      DUANJU_DB: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@duanju-db:5432/${POSTGRES_DB}
+    depends_on:
+      duanju-db:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # 容器访问宿主导演脑 shim(18900)
+    ports:
+      - "127.0.0.1:8190:8190"      # 仅本机可达，对外靠 nginx vhost
+    volumes:
+      - ./data:/data               # 产物（本地存储）持久化；元数据在 Postgres
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2g

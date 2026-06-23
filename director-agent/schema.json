@@ -1,0 +1,1 @@
+{"type":"object","additionalProperties":false,"required":["shots"],"properties":{"shots":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["prompt","mode","seconds"],"properties":{"prompt":{"type":"string"},"mode":{"type":"string","enum":["t2v","i2v"]},"seconds":{"type":"integer"}}}}}}

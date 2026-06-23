@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block body %}<h3>任务列表</h3>
+<table border=1><tr><th>ID</th><th>状态</th><th>模式</th><th>尺寸</th><th>步数</th><th>操作</th></tr>
+{% for j in jobs %}<tr><td>{{j.id}}</td><td>{{j.status}}</td><td>{{j.mode}}</td>
+<td>{{j.width}}x{{j.height}}</td><td>{{j.steps}}</td><td><a href="/jobs/{{j.id}}">详情</a></td></tr>{% endfor %}
+</table>{% if not jobs %}<p>暂无任务，去 <a href="/submit">提交</a>。</p>{% endif %}
+<script>setTimeout(()=>location.reload(),5000);</script>{% endblock %}

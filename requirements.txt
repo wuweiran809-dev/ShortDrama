@@ -1,0 +1,13 @@
+fastapi==0.115.*
+uvicorn[standard]==0.34.*
+jinja2==3.1.*
+python-multipart==0.0.*
+itsdangerous==2.2.*
+httpx==0.27.*
+pytest==8.*
+# 生产用 PostgreSQL（业务服务器）：
+psycopg2-binary==2.9.*
+# 仅业务服务器启用 R2(M5) 时需要（worker/GPU 侧不需要）：
+boto3==1.35.*
+# M8 配音（TTS）：不固定版本取最新（旧版会被微软端点 403 拒，Sec-MS-GEC token 变更）
+edge-tts

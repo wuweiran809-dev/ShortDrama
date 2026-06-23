@@ -1,0 +1,14 @@
+@tailwind base; @tailwind components; @tailwind utilities;
+:root { color-scheme: dark; }
+body { margin:0; background:#0E0E12; color:#ECECF0; font-family: Inter, system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+
+/* 品牌径向微光背景（落地页/登录页 Hero） */
+.bg-radial-brand {
+  background:
+    radial-gradient(900px 500px at 50% -10%, rgba(124,92,255,.16), transparent 70%),
+    radial-gradient(600px 400px at 100% 0%, rgba(91,141,239,.08), transparent 60%);
+}
+/* 细滚动条，贴深色 */
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-thumb { background: #26262E; border-radius: 6px; }
+*::-webkit-scrollbar-thumb:hover { background: #2f2f3a; }

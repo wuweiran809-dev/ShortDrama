@@ -1,0 +1,7 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><title>登录</title>
+<style>body{font-family:system-ui,Arial;max-width:360px;margin:4rem auto}input{display:block;margin:.5rem 0;padding:.4rem;width:100%}</style></head>
+<body><h3>短剧生产 · 登录</h3>
+<form id="f"><input name="username" placeholder="用户名"><input name="password" type="password" placeholder="口令"><button>登录</button></form>
+<script>document.getElementById('f').addEventListener('submit',async e=>{e.preventDefault();
+const r=await fetch('/login',{method:'POST',body:new FormData(e.target)});
+if(r.ok)location.href='/';else alert('登录失败');});</script></body></html>

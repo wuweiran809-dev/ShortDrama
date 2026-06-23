@@ -1,0 +1,39 @@
+{% extends "base.html" %}{% block body %}<h3>🎬 导演模式 · 一句话生成整部短剧</h3>
+<div id="tpl" style="margin:.5rem 0"><b>题材模板（点一下套用）：</b><br></div>
+<form id="f">
+想法/题材：<br><textarea id="idea" rows=3 style="width:100%" placeholder="例：重生归来的豪门弃女手撕渣男贱女、商战逆袭打脸全场"></textarea><br>
+类型 <input id="genre" value="都市爽剧/重生逆袭" size=18>
+集数 <input id="n" value="30" size=4>
+每集镜头 <input id="spe" value="14" size=4>
+<br>尺寸 <input id="w" value="480" size=5>x<input id="h" value="832" size=5> 单镜秒 <input id="ss" value="5" size=3> 步数 <input id="steps" value="6" size=3>
+<br><br><button>生成整部</button></form>
+<p id="msg" style="color:#06c"></p>
+<h3>我的剧集</h3>
+<table border=1 id="t"><tr><th>ID</th><th>剧名</th><th>类型</th><th>状态</th><th>集(完成/总)</th><th></th></tr></table>
+<script>
+const g = id => document.getElementById(id);
+const TEMPLATES = [
+  { name: "重生复仇逆袭", genre: "都市爽剧/重生逆袭", idea: "豪门弃女含冤重生回到悲剧前夜，凭前世记忆手撕渣男与心机贱妹，夺回家产、商战打脸全场，登顶人生赢家" },
+  { name: "霸总先婚后爱", genre: "都市言情/霸总甜宠", idea: "落魄千金被迫顶替妹妹嫁给冷面总裁，从契约婚姻到层层误会再到双向救赎，先婚后爱甜中带虐" },
+  { name: "战神赘婿归来", genre: "都市热血/赘婿逆袭", idea: "隐忍多年的赘婿其实是叱咤风云的战神，岳家欺辱、对手挑衅之下身份层层曝光，王者归来震慑全场" },
+  { name: "古风虐恋家国", genre: "古装言情/虐恋", idea: "乱世之中将军与敌国公主身不由己地相爱，家国大义与儿女情长激烈碰撞，权谋、误会与牺牲交织" },
+  { name: "悬疑豪门翻盘", genre: "悬疑/复仇逆袭", idea: "看似普通的女孩卷入豪门连环阴谋，亲人之死另有真相，她步步为营揭开惊天秘密、绝地翻盘" },
+];
+(function(){ const box=g('tpl'); TEMPLATES.forEach(t=>{ const b=document.createElement('button'); b.type='button'; b.textContent=t.name;
+  b.style.margin='2px'; b.onclick=()=>{ g('idea').value=t.idea; g('genre').value=t.genre; }; box.appendChild(b); }); })();
+async function load() {
+  const t = g('t'); [...t.querySelectorAll('tr:not(:first-child)')].forEach(r => r.remove());
+  const ps = await (await fetch('/api/projects')).json();
+  ps.forEach(p => { const es = p.episode_stats || {}; const done = es.done || 0; const tot = Object.values(es).reduce((a, b) => a + b, 0);
+    t.insertAdjacentHTML('beforeend', `<tr><td>${p.id}</td><td>${p.name}</td><td>${p.genre || ''}</td><td>${p.status}</td><td>${done}/${tot}</td><td><a href="/projects/${p.id}">查看</a></td></tr>`); });
+}
+g('f').addEventListener('submit', async e => {
+  e.preventDefault();
+  const body = { idea: g('idea').value, genre: g('genre').value, n_episodes: +g('n').value, shots_per_ep: +g('spe').value,
+                 width: +g('w').value, height: +g('h').value, shot_seconds: +g('ss').value, steps: +g('steps').value };
+  const r = await fetch('/api/series', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (r.ok) { g('msg').textContent = '✅ 已开始：导演 gpt-5.5 正在写剧本+逐集分镜（几分钟），随后自动逐镜生成、整集自动拼接。'; load(); }
+  else g('msg').textContent = '失败: ' + (await r.text());
+});
+load(); setInterval(load, 8000);
+</script>{% endblock %}

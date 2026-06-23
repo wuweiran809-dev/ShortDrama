@@ -1,0 +1,229 @@
+#!/usr/bin/env python3
+"""导演脑 · host shim —— 把 codex exec(gpt-5.5, 走 ChatGPT 订阅) 包成本地 HTTP。
+codex 二进制 + 授权在宿主 /opt/duanju-prod/director-agent（隔离）；只听 127.0.0.1；Bearer 保护；纯标准库。
+
+POST /series   {idea, genre?, n_episodes, minutes_per_ep?, lang?}
+   -> {title, logline, character_bible:[{name,desc}], episodes:[{episode_no,title,synopsis,cliffhanger}]}
+POST /shotplan {synopsis|idea, character_bible?, n_shots?, mode?, seconds?, style?, lang?}
+   -> {shots:[{summary(中), prompt(en), mode, seconds}]}
+GET  /health
+env: DIRECTOR_TOKEN DIRECTOR_MODEL(默认 gpt-5.5) DIRECTOR_PORT(默认 18900) CODEX_BIN CODEX_HOME CODEX_CWD
+"""
+import json
+import os
+import subprocess
+import tempfile
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from socketserver import ThreadingMixIn
+
+CODEX_BIN = os.environ.get("CODEX_BIN", "/opt/duanju-prod/director-agent/node_modules/.bin/codex")
+CODEX_HOME = os.environ.get("CODEX_HOME", "/opt/duanju-prod/director-agent/home")
+CODEX_CWD = os.environ.get("CODEX_CWD", "/opt/duanju-prod/director-agent")
+TOKEN = os.environ.get("DIRECTOR_TOKEN", "")
+MODEL = os.environ.get("DIRECTOR_MODEL", "gpt-5.5")
+PORT = int(os.environ.get("DIRECTOR_PORT", "18900"))
+BIND = os.environ.get("DIRECTOR_BIND", "127.0.0.1")
+
+SERIES_SCHEMA = {
+    "type": "object", "additionalProperties": False,
+    "required": ["title", "logline", "character_bible", "episodes"],
+    "properties": {
+        "title": {"type": "string"},
+        "logline": {"type": "string"},
+        "character_bible": {"type": "array", "items": {
+            "type": "object", "additionalProperties": False, "required": ["name", "desc", "gender"],
+            "properties": {"name": {"type": "string"},
+                           "desc": {"type": "string", "description": "English visual description (age, look, wardrobe) for consistency"},
+                           "gender": {"type": "string", "enum": ["male", "female"]}}}},
+        "episodes": {"type": "array", "items": {
+            "type": "object", "additionalProperties": False,
+            "required": ["episode_no", "title", "synopsis", "cliffhanger"],
+            "properties": {"episode_no": {"type": "integer"}, "title": {"type": "string"},
+                           "synopsis": {"type": "string"}, "cliffhanger": {"type": "string"}}}},
+    },
+}
+SHOT_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["shots"],
+    "properties": {"shots": {"type": "array", "items": {
+        "type": "object", "additionalProperties": False,
+        "required": ["summary", "prompt", "mode", "seconds", "dialogue", "speaker", "shot_type"],
+        "properties": {
+            "summary": {"type": "string"},
+            "prompt": {"type": "string"},
+            "mode": {"type": "string", "enum": ["t2v", "i2v"]},
+            "seconds": {"type": "integer"},
+            "dialogue": {"type": "string", "description": "中文台词，对话镜必填，动作/转场镜留空字符串"},
+            "speaker": {"type": "string", "description": "说话角色名，无台词时留空字符串"},
+            "shot_type": {"type": "string", "enum": ["talking", "action"],
+                          "description": "talking=有台词的角色正脸特写镜；action=动作/转场镜"},
+        }}}},
+}
+NARRATION_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["narration"],
+    "properties": {"narration": {"type": "string", "description": "中文旁白解说全文"}},
+}
+DIALOGUE_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["lines"],
+    "properties": {"lines": {"type": "array", "items": {
+        "type": "object", "additionalProperties": False, "required": ["speaker", "gender", "text"],
+        "properties": {"speaker": {"type": "string", "description": "角色名 或 '旁白'"},
+                       "gender": {"type": "string", "enum": ["male", "female", "narrator"]},
+                       "text": {"type": "string", "description": "中文台词/旁白，一句"}}}}},
+}
+
+
+def _extract(text, key):
+    dec = json.JSONDecoder()
+    best, i = None, 0
+    while True:
+        j = text.find("{", i)
+        if j < 0:
+            break
+        try:
+            obj, end = dec.raw_decode(text[j:])
+            if isinstance(obj, dict) and key in obj:
+                best = obj
+            i = j + end
+        except Exception:
+            i = j + 1
+    return best
+
+
+def codex_json(prompt, schema, key, timeout=400):
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+        json.dump(schema, f)
+        sp = f.name
+    env = dict(os.environ)
+    env["CODEX_HOME"] = CODEX_HOME
+    try:
+        out = subprocess.run(
+            [CODEX_BIN, "exec", "--dangerously-bypass-approvals-and-sandbox", "--skip-git-repo-check",
+             "--output-schema", sp, "-m", MODEL, prompt],
+            env=env, cwd=CODEX_CWD, capture_output=True, text=True, timeout=timeout)
+    finally:
+        os.unlink(sp)
+    data = _extract(out.stdout, key)
+    if not data:
+        raise RuntimeError("no JSON: " + (out.stdout[-400:] or out.stderr[-400:]))
+    return data
+
+
+def gen_series(b):
+    idea = (b.get("idea") or "").strip()
+    if not idea:
+        raise ValueError("idea required")
+    n = int(b.get("n_episodes") or 30)
+    genre = b.get("genre") or "都市情感"
+    mins = b.get("minutes_per_ep") or 2
+    p = (f"You are a hit short-drama (竖屏微短剧) showrunner. Create a complete bingeable series in genre「{genre}」"
+         f"based on this idea, with EXACTLY {n} episodes, each ~{mins} minutes, fast-paced with strong hooks and "
+         f"episode-ending cliffhangers (反转/钩子). Provide a `title`, a `logline`, a `character_bible` (each main "
+         f"character: `name`, a detailed ENGLISH visual `desc` — age, face, hair, wardrobe — kept identical throughout "
+         f"for visual consistency, and `gender` (male or female)), and `episodes` (episode_no, title, Chinese `synopsis` "
+         f"of what happens, `cliffhanger`). Make it addictive and coherent across episodes. Return ONLY JSON per schema.\n\nIDEA: {idea}")
+    return codex_json(p, SERIES_SCHEMA, "title")
+
+
+def gen_shotplan(b):
+    base = (b.get("synopsis") or b.get("idea") or "").strip()
+    if not base:
+        raise ValueError("synopsis/idea required")
+    n = int(b.get("n_shots") or 4)
+    mode = b.get("mode") or "t2v"
+    seconds = int(b.get("seconds") or 5)
+    bible = b.get("character_bible") or []
+    bible_txt = ""
+    if bible:
+        bible_txt = "\nCHARACTERS (keep their look IDENTICAL in every shot prompt that includes them):\n" + \
+            "\n".join(f"- {c.get('name')}: {c.get('desc')}" for c in bible)
+    style = b.get("style")
+    style_line = f" Visual style: {style}." if style else ""
+    p = (f"You are a short-drama director. Break this episode into EXACTLY {n} consecutive cinematic vertical shots "
+         f"(9:16) that tell it coherently with strong visual storytelling.{style_line}{bible_txt}\n"
+         f"For EACH shot:\n"
+         f"- `summary`: one-line Chinese description\n"
+         f"- `prompt`: detailed ENGLISH visual prompt (subject incl. character look from the bible, CLEAR dynamic action, "
+         f"setting, camera move, lighting; photorealistic, high detail, sharp 4k cinematic)\n"
+         f"- `mode`={mode}; `seconds`={seconds}\n"
+         f"- `shot_type`: use 'talking' for dialogue shots (character speaking, close-up face); use 'action' for action/transition shots\n"
+         f"- `dialogue`: for talking shots, write the character's Chinese spoken line (1-2 sentences max, natural and tense); "
+         f"for action shots set to empty string ''\n"
+         f"- `speaker`: for talking shots, the character's name who speaks; for action shots set to ''\n"
+         f"- For talking shots: write `prompt` as a CLOSE-UP of the speaking character's FACE (正脸特写), "
+         f"mouth open mid-speech, expressive — optimized for lip-sync.\n"
+         f"- For action/transition shots: dynamic movement, wider framing.\n"
+         f"IMPORTANT: motion must be REAL-TIME, natural-speed and energetic with explicit body action and camera movement. "
+         f"NO slow motion / slow-mo / 慢镜头 / static / frozen frames; avoid 'slowly'; prefer 'walks, turns, grabs, runs, slams, real-time motion'.\n"
+         f"Return ONLY JSON per schema.\n\nEPISODE: {base}")
+    return codex_json(p, SHOT_SCHEMA, "shots")
+
+
+def gen_narration(b):
+    syn = (b.get("synopsis") or "").strip()
+    shots = b.get("shots") or []
+    seconds = int(b.get("seconds") or 60)
+    chars = seconds * 4
+    shots_txt = "\n".join("- %s" % s for s in shots if s)
+    p = (f"你是爆款竖屏微短剧的解说旁白。为这一集写一段中文旁白解说，朗读约 {seconds} 秒（约 {chars} 个汉字），"
+         f"跟着分镜推进，带悬念和爽点，口语自然、有代入感。只输出旁白正文，不要英文、不要镜头标注、不要分行编号。\n"
+         f"本集剧情：{syn}\n分镜：\n{shots_txt}")
+    return codex_json(p, NARRATION_SCHEMA, "narration", timeout=200)
+
+
+def gen_dialogue(b):
+    syn = (b.get("synopsis") or "").strip()
+    bible = b.get("character_bible") or []
+    seconds = int(b.get("seconds") or 120)
+    chars = seconds * 4
+    names = "、".join(c.get("name", "") for c in bible if c.get("name"))
+    p = (f"你是爆款竖屏微短剧的编剧。把这一集写成以【角色对白】为主的配音脚本，朗读总时长约 {seconds} 秒"
+         f"（全部台词合计约 {chars} 个汉字）。用人物你来我往的对话推动剧情，台词口语化、短促有张力、带冲突和爽点，"
+         f"每句尽量 ≤22 字。可少量穿插『旁白』做转场承接，但主体必须是角色在说话。"
+         f"已知主要角色：{names or '（从剧情中自行确定，给出角色名）'}。\n"
+         f"输出 `lines` 数组，按播放顺序排列；每条含 `speaker`(角色名，旁白用'旁白')、`gender`(male/female/narrator，"
+         f"narrator 仅用于旁白)、`text`(中文台词，一句)。同一角色 gender 必须一致。只输出 JSON。\n本集剧情：{syn}")
+    return codex_json(p, DIALOGUE_SCHEMA, "lines", timeout=240)
+
+
+class TS(ThreadingMixIn, HTTPServer):
+    daemon_threads = True
+
+
+class H(BaseHTTPRequestHandler):
+    def _send(self, code, obj):
+        b = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        if self.path == "/health":
+            return self._send(200, {"ok": True, "model": MODEL})
+        self._send(404, {"error": "not found"})
+
+    def do_POST(self):
+        if TOKEN and self.headers.get("Authorization", "") != "Bearer " + TOKEN:
+            return self._send(401, {"error": "unauthorized"})
+        n = int(self.headers.get("Content-Length", "0"))
+        try:
+            body = json.loads(self.rfile.read(n) or b"{}")
+            if self.path == "/series":
+                return self._send(200, gen_series(body))
+            if self.path == "/shotplan":
+                return self._send(200, gen_shotplan(body))
+            if self.path == "/narration":
+                return self._send(200, gen_narration(body))
+            if self.path == "/dialogue":
+                return self._send(200, gen_dialogue(body))
+            self._send(404, {"error": "not found"})
+        except Exception as e:
+            self._send(500, {"error": str(e)[:600]})
+
+
+if __name__ == "__main__":
+    TS((BIND, PORT), H).serve_forever()

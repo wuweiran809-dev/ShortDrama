@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% block body %}<h3>用户管理</h3>
+<form id="nu">新建：<input name="username" placeholder="用户名"><input name="password" type="password" placeholder="口令">
+<select name="role"><option>user</option><option>admin</option></select><button>创建</button></form>
+<table border=1 id="t"><tr><th>id</th><th>用户名</th><th>角色</th><th>启用</th><th>操作</th></tr></table>
+<script>
+const t = document.getElementById('t');
+async function load() {
+  [...t.querySelectorAll('tr:not(:first-child)')].forEach(r => r.remove());
+  const us = await (await fetch('/api/users')).json();
+  (us.length ? us : []).forEach(u => t.insertAdjacentHTML('beforeend',
+    `<tr><td>${u.id}</td><td>${u.username}</td><td>${u.role}</td><td>${u.is_active ? '是' : '否'}</td><td><button onclick="dis(${u.id})">禁用</button></td></tr>`));
+}
+async function dis(id) { await fetch('/api/users/' + id + '/disable', { method: 'POST' }); load(); }
+document.getElementById('nu').addEventListener('submit', async e => {
+  e.preventDefault(); const fd = new FormData(e.target);
+  const r = await fetch('/api/users', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: fd.get('username'), password: fd.get('password'), role: fd.get('role') }) });
+  if (!r.ok) alert('失败: ' + (await r.text())); e.target.reset(); load();
+});
+load();
+</script>{% endblock %}

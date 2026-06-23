@@ -1,0 +1,31 @@
+{% extends "base.html" %}{% block body %}<div id="head"></div>
+<div id="eps" style="display:flex;flex-wrap:wrap;gap:18px;margin-top:10px"></div>
+<script>
+const pid = {{ pid }};
+async function load() {
+  const d = await (await fetch('/api/projects/' + pid)).json(); const p = d.project;
+  const dn = d.episodes.filter(e => e.video_path).length;
+  document.getElementById('head').innerHTML =
+    `<p><a href="/director">← 剧集列表</a></p><h3>${p.name} <small style="color:#888">(${p.status})</small></h3>`
+    + `<p style="color:#555">${p.logline || ''}</p><p style="color:#06c">已完成 ${dn}/${d.episodes.length} 集，点下方播放器即可观看</p>`;
+  const box = document.getElementById('eps'); box.innerHTML = '';
+  d.episodes.forEach(e => {
+    const ss = e.shot_stats || {}; const done = ss.succeeded || 0; const tot = Object.values(ss).reduce((a, b) => a + b, 0);
+    const card = document.createElement('div'); card.style = 'width:250px';
+    if (e.video_path) {
+      const audio = e.has_audio ? '🔊 有配音' : '🔇 配音中';
+      card.innerHTML =
+        `<video src="/media/${e.video_path}" controls preload="metadata" playsinline style="width:100%;border-radius:8px;background:#000;aspect-ratio:9/16"></video>`
+        + `<div style="margin-top:6px;font-weight:bold">第${e.episode_no}集 <span style="font-weight:normal;font-size:12px">${audio}</span></div>`
+        + `<div style="font-size:12px;color:#666;height:32px;overflow:hidden">${e.title || ''}</div>`
+        + `<a href="/media/${e.video_path}" download style="font-size:13px">⬇ 下载</a>`;
+    } else {
+      card.innerHTML =
+        `<div style="width:100%;aspect-ratio:9/16;display:flex;align-items:center;justify-content:center;background:#f2f2f2;border-radius:8px;color:#999;text-align:center">第${e.episode_no}集<br>${e.status}<br>${done}/${tot} 镜</div>`
+        + `<div style="margin-top:6px;font-weight:bold">第${e.episode_no}集 <span style="font-weight:normal;font-size:12px;color:#999">${e.status}</span></div>`;
+    }
+    box.appendChild(card);
+  });
+}
+load(); setInterval(load, 8000);
+</script>{% endblock %}

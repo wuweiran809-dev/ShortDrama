@@ -1,0 +1,6 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><title>短剧生产</title>
+<style>body{font-family:system-ui,Arial,sans-serif;max-width:900px;margin:1rem auto;padding:0 1rem}
+nav a{margin-right:1rem}table{border-collapse:collapse}td,th{padding:4px 8px}</style></head>
+<body><nav><a href="/director">🎬导演</a><a href="/">任务</a><a href="/submit">提交</a><a href="/workers">节点</a><a href="/presets">预设</a><a href="/users">用户</a>
+<form style="display:inline" method="post" action="/logout" onsubmit="event.preventDefault();fetch('/logout',{method:'POST'}).then(()=>location.href='/login')"><button>登出</button></form></nav>
+<hr>{% block body %}{% endblock %}</body></html>

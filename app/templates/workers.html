@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block body %}<h3>算力节点</h3>
+<table border=1 id="t"><tr><th>节点 id</th><th>名称</th><th>GPU</th><th>状态</th><th>当前任务</th><th>最后心跳</th></tr></table>
+<p id="empty"></p>
+<script>
+fetch('/api/workers').then(r => r.ok ? r.json() : []).then(ws => {
+  if (!ws.length) { document.getElementById('empty').textContent = '暂无节点（启动 worker 后自动注册）'; return; }
+  const t = document.getElementById('t');
+  ws.forEach(w => t.insertAdjacentHTML('beforeend',
+    `<tr><td>${w.worker_id}</td><td>${w.name || ''}</td><td>${w.gpu_model || ''}</td><td>${w.status}</td><td>${w.current_job_id || ''}</td><td>${w.last_heartbeat_at || ''}</td></tr>`));
+});
+setTimeout(() => location.reload(), 5000);
+</script>{% endblock %}
