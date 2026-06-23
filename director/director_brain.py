@@ -83,15 +83,18 @@ AGENT_SCHEMA = {
         "reply": {"type": "string", "description": "用中文回复用户的话，简短自然、像创作搭子"},
         "actions": {"type": "array", "items": {
             "type": "object", "additionalProperties": False,
-            "required": ["type", "idea", "genre", "n_episodes", "shots_per_ep", "prompt", "seconds"],
+            "required": ["type", "idea", "genre", "n_episodes", "shots_per_ep", "prompt", "seconds", "job_id", "dialogue", "voice"],
             "properties": {
-                "type": {"type": "string", "enum": ["answer", "create_series", "create_shot"]},
-                "idea": {"type": ["string", "null"], "description": "create_series: 剧情想法；其它 action 填 null"},
+                "type": {"type": "string", "enum": ["answer", "create_series", "create_shot", "regenerate_shot", "continue_clip"]},
+                "idea": {"type": ["string", "null"], "description": "create_series: 剧情想法；否则 null"},
                 "genre": {"type": ["string", "null"], "description": "create_series: 类型/题材；否则 null"},
                 "n_episodes": {"type": ["integer", "null"], "description": "create_series: 集数，默认4；否则 null"},
                 "shots_per_ep": {"type": ["integer", "null"], "description": "create_series: 每集镜头，默认36；否则 null"},
-                "prompt": {"type": ["string", "null"], "description": "create_shot: 英文画面提示词(动作/场景/运镜)；否则 null"},
+                "prompt": {"type": ["string", "null"], "description": "create_shot/regenerate_shot/continue_clip: 英文画面提示词；regenerate 留空=沿用原词；否则 null"},
                 "seconds": {"type": ["integer", "null"], "description": "create_shot: 时长秒，默认5；否则 null"},
+                "job_id": {"type": ["integer", "null"], "description": "regenerate_shot/continue_clip: 目标作品的 job_id；否则 null"},
+                "dialogue": {"type": ["string", "null"], "description": "continue_clip: 续接段中文台词(可选)；否则 null"},
+                "voice": {"type": ["string", "null"], "description": "continue_clip: 配音音色名如 zh-CN-YunjianNeural；否则 null"},
             }}},
     },
 }
@@ -247,21 +250,27 @@ def gen_suggest(b):
 
 
 def gen_agent(b):
-    """对话式创作的"大脑":读对话 → 产出 {reply, actions[]}（规划即执行）。"""
+    """对话式创作的"大脑":读对话(+已有作品) → 产出 {reply, actions[]}（规划即执行）。"""
     msgs = b.get("messages") or []
+    ctx = b.get("context") or []
     convo = "\n".join(
         "%s: %s" % ("用户" if m.get("role") == "user" else "助手", (m.get("content") or "").strip())
         for m in msgs if m.get("content"))
-    p = ("你是「短剧工坊」的对话式创作助手(AI 导演)。根据下面的对话，判断要执行什么操作，"
-         "返回 reply(对用户说的话) + actions(要执行的操作列表)。\n"
+    ctx_txt = ""
+    if ctx:
+        ctx_txt = ("\n\n用户当前的单镜作品(可对它们续接/重渲，用 job_id 指定)：\n"
+                   + "\n".join("- #%s [%s] %s" % (c.get("job_id"), c.get("status"), (c.get("prompt") or "")[:60]) for c in ctx))
+    p = ("你是「短剧工坊」的对话式创作助手(AI 导演)。根据下面的对话(和已有作品)，判断要执行什么操作，"
+         "返回 reply(对用户说的话) + actions(操作列表)。\n"
          "可用 actions：\n"
-         "- answer：仅回答/澄清，不生成(闲聊、提问、信息不足时)。\n"
-         "- create_series：生成一整部剧集。参数 idea(剧情想法)、genre(类型)、n_episodes(集数,默认4)、shots_per_ep(每集镜头,默认36)。"
-         "当用户想做'一部/一集短剧/剧集/系列'时用。\n"
-         "- create_shot：生成单个镜头片段。参数 prompt(英文画面提示词，具体动作/场景/运镜/光影)、seconds(默认5)。"
-         "当用户只想要'一个镜头/一段画面/试一下'时用。\n"
-         "规则：信息够就直接给 create_*，别啰嗦反问；不够就用 answer 追问一句关键的。reply 简短自然。只输出 JSON。\n\n"
-         "对话：\n" + convo)
+         "- answer：仅回答/澄清，不生成。\n"
+         "- create_series：生成一整部剧集。参数 idea、genre、n_episodes(默认4)、shots_per_ep(默认36)。\n"
+         "- create_shot：生成单个镜头。参数 prompt(英文画面提示词，动作/场景/运镜/光影)、seconds(默认5)。\n"
+         "- regenerate_shot：重新生成某个已有作品。参数 job_id(目标)、prompt(可改写画面，留空=沿用原提示词)。\n"
+         "- continue_clip：从某个成片续接一段(原片增长)。参数 job_id(目标)、prompt(续接画面)、dialogue(可选中文台词)、voice(可选音色)。\n"
+         "规则：用户指代'刚才那个/上一条/雨夜那个'时，对照下面的作品列表选对应 job_id。信息够就直接动手，不够才 answer 追问一句。"
+         "每个 action 里不相关的字段一律填 null。reply 简短自然。只输出 JSON。"
+         + ctx_txt + "\n\n对话：\n" + convo)
     return codex_json(p, AGENT_SCHEMA, "reply", timeout=240)
 
 

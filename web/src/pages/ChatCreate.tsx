@@ -1,12 +1,49 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api } from '../api/client'
-import { IconSparkles } from '../components/icons'
+import { api, Job } from '../api/client'
+import { IconSparkles, IconPlay } from '../components/icons'
 
-type Result = { type: string; project_id?: number; job_id?: number; title?: string; n_episodes?: number }
+type Result = { type: string; project_id?: number; job_id?: number; title?: string; n_episodes?: number; skipped?: string }
 type Msg = { role: 'user' | 'assistant'; content: string; results?: Result[] }
 
 const HINTS = ['做一部 4 集的重生豪门爽剧', '来个古风甜宠，王爷和小医女', '生成一个雨夜追逐的镜头']
+
+// 对话里的实时成片卡（轮询任务状态 → 可播放 + 续接/重渲快捷指令）
+function AgentClipCard({ jobId, onAct }: { jobId: number; onAct: (text: string) => void }) {
+  const [job, setJob] = useState<Job | null>(null)
+  const [play, setPlay] = useState(false)
+  useEffect(() => {
+    let alive = true
+    let timer: ReturnType<typeof setTimeout>
+    const tick = async () => {
+      try {
+        const j = await api.job(jobId)
+        if (!alive) return
+        setJob(j)
+        if (j.status !== 'succeeded' && j.status !== 'failed') timer = setTimeout(tick, 5000)
+      } catch { if (alive) timer = setTimeout(tick, 8000) }
+    }
+    tick()
+    return () => { alive = false; clearTimeout(timer) }
+  }, [jobId])
+  const done = job?.status === 'succeeded' && !!job?.result_path
+  const url = done ? api.media(job!.result_path!) + (job!.updated_at ? `?v=${encodeURIComponent(job!.updated_at)}` : '') : null
+  return (
+    <div className="rounded-xl bg-surface2 border border-line overflow-hidden w-40">
+      <div className="relative aspect-[9/16] bg-bg grid place-items-center">
+        {done ? (
+          play ? <video src={url!} autoPlay controls className="w-full h-full object-cover" />
+            : <button onClick={() => setPlay(true)} className="w-full h-full grid place-items-center text-ink/80 hover:text-brand"><IconPlay className="w-7 h-7" /></button>
+        ) : job?.status === 'failed' ? <span className="text-xs text-danger">生成失败</span>
+          : <span className="text-xs text-sub animate-pulse">{job ? '生成中…' : '排队中…'}</span>}
+      </div>
+      <div className="p-1.5 flex gap-1">
+        <button onClick={() => onAct(`续接 #${jobId}：`)} disabled={!done} className="flex-1 text-[11px] px-1.5 py-1 rounded bg-surface border border-line text-sub hover:text-ink disabled:opacity-40">续接</button>
+        <button onClick={() => onAct(`重新生成 #${jobId}`)} disabled={!done} className="flex-1 text-[11px] px-1.5 py-1 rounded bg-surface border border-line text-sub hover:text-ink disabled:opacity-40">重渲</button>
+      </div>
+    </div>
+  )
+}
 
 export default function ChatCreate() {
   const [msgs, setMsgs] = useState<Msg[]>([{ role: 'assistant', content: '我是你的 AI 导演 🎬 想做什么短剧？一句话告诉我题材和想法，我直接帮你开拍。' }])
@@ -42,17 +79,22 @@ export default function ChatCreate() {
             <div className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${m.role === 'user' ? 'bg-brand text-white' : 'glass border border-line text-ink'}`}>
               <div className="whitespace-pre-wrap">{m.content}</div>
               {m.results && m.results.length > 0 && (
-                <div className="mt-2.5 space-y-1.5">
-                  {m.results.map((r, j) => r.type === 'series' ? (
-                    <Link key={j} to={`/projects/${r.project_id}`} className="flex items-center gap-2 rounded-lg bg-surface2 border border-line px-3 py-2 hover:border-brand/50 transition-colors">
+                <div className="mt-2.5 space-y-2">
+                  {m.results.filter(r => r.type === 'series').map((r, j) => (
+                    <Link key={'s' + j} to={`/projects/${r.project_id}`} className="flex items-center gap-2 rounded-lg bg-surface2 border border-line px-3 py-2 hover:border-brand/50 transition-colors">
                       <IconSparkles className="w-4 h-4 text-brand" />
                       <span>已开拍剧集{r.n_episodes ? `（${r.n_episodes} 集）` : ''} · 去看进度 →</span>
                     </Link>
-                  ) : (
-                    <Link key={j} to="/projects" className="flex items-center gap-2 rounded-lg bg-surface2 border border-line px-3 py-2 hover:border-brand/50 transition-colors">
-                      <IconSparkles className="w-4 h-4 text-brand" />
-                      <span>单镜已提交 · 去作品库查看 →</span>
-                    </Link>
+                  ))}
+                  {m.results.some(r => r.job_id && !r.skipped) && (
+                    <div className="flex flex-wrap gap-2">
+                      {m.results.filter(r => r.job_id && !r.skipped).map((r, j) => (
+                        <AgentClipCard key={'c' + j} jobId={r.job_id!} onAct={setInput} />
+                      ))}
+                    </div>
+                  )}
+                  {m.results.filter(r => r.skipped).map((r, j) => (
+                    <div key={'k' + j} className="text-xs text-sub">#{r.job_id}：{r.skipped}</div>
                   ))}
                 </div>
               )}

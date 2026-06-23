@@ -43,6 +43,6 @@ def suggest_continuation(image_bytes, prompt, lang="zh"):
     return _call("/suggest", body, timeout=200).get("prompt", "")
 
 
-def agent(messages):
-    """对话式创作：传对话历史，返回 {reply, actions[]}（Codex 规划即执行）。"""
-    return _call("/agent", {"messages": messages}, timeout=260)
+def agent(messages, context=None):
+    """对话式创作：传对话历史(+已有作品上下文)，返回 {reply, actions[]}。"""
+    return _call("/agent", {"messages": messages, "context": context or []}, timeout=260)

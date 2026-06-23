@@ -118,7 +118,7 @@ export const api = {
   // 对话式创作（Codex 大脑）
   agentChat: (messages: { role: string; content: string }[]) =>
     fetch('/api/agent/chat', opts({ messages }))
-      .then(j<{ reply: string; results: { type: string; project_id?: number; job_id?: number; title?: string; n_episodes?: number }[] }>),
+      .then(j<{ reply: string; results: { type: string; project_id?: number; job_id?: number; title?: string; n_episodes?: number; skipped?: string }[] }>),
 
   // 角色定妆照上传/更换
   uploadCharacterPhoto: (cid: number, file: File) => {
