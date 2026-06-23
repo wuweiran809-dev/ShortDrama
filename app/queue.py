@@ -12,17 +12,17 @@ def create_job(con, owner_id, *, mode, prompt, width, height, length, steps,
                negative_prompt=None, preset_name=None, seed=0, input_asset_id=None,
                project_id=None, episode_id=None, shot_no=None, shot_summary=None,
                dialogue=None, speaker=None, character_id=None, needs_lipsync=0,
-               is_portrait=0, continue_prev=0, status='pending'):
+               is_portrait=0, continue_prev=0, append_to=None, status='pending'):
     with _db_lock:
         return insert_returning_id(
             con,
             """INSERT INTO jobs(owner_id,status,mode,prompt,negative_prompt,preset_name,width,height,length,steps,seed,
                                 input_asset_id,project_id,episode_id,shot_no,shot_summary,
-                                dialogue,speaker,character_id,needs_lipsync,is_portrait,continue_prev)
-               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                                dialogue,speaker,character_id,needs_lipsync,is_portrait,continue_prev,append_to)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (owner_id, status, mode, prompt, negative_prompt, preset_name, width, height, length, steps, seed,
              input_asset_id, project_id, episode_id, shot_no, shot_summary,
-             dialogue, speaker, character_id, needs_lipsync, is_portrait, continue_prev))
+             dialogue, speaker, character_id, needs_lipsync, is_portrait, continue_prev, append_to))
 
 
 def lease(con, worker_id, *, ttl):

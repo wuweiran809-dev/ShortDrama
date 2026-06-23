@@ -580,38 +580,10 @@ def portrait_pass(con, storage):
 
 
 def _last_frame_asset(con, storage, owner_id, eid, k, video_rel):
-    """抽 video_rel 的「末帧」→ 存为 keyframe asset，返回 asset_id；失败 None。"""
-    from app.db import insert_returning_id as _insert_id
-    vid_abs = os.path.join(storage.root, video_rel)
-    if not os.path.exists(vid_abs):
-        return None
-    png_tmp = vid_abs + ".lastframe.png"
-    png_data = None
-    try:
-        for cmd in continuity.last_frame_cmds(vid_abs, png_tmp):
-            try:
-                r = subprocess.run(cmd, capture_output=True, timeout=60)
-            except Exception:
-                continue
-            if r.returncode == 0 and os.path.exists(png_tmp) and os.path.getsize(png_tmp) > 0:
-                with open(png_tmp, "rb") as f:
-                    png_data = f.read()
-                break
-    finally:
-        if os.path.exists(png_tmp):
-            try:
-                os.remove(png_tmp)
-            except Exception:
-                pass
-    if not png_data:
-        return None
-    aid = _insert_id(
-        con,
-        "INSERT INTO assets(owner_id,type,filename,storage_path,mime,size_bytes) VALUES(?,?,?,?,?,?)",
-        (owner_id, "keyframe", "cont_ep%d_shot%d.png" % (eid, k), "", "image/png", len(png_data)))
-    rel = storage.save_asset(aid, png_data, ext="png")
-    con.execute("UPDATE assets SET storage_path=? WHERE id=?", (rel, aid))
-    return aid
+    """抽 video_rel 的「末帧」→ 存为 keyframe asset（薄封装，实现见 app.assets.save_last_frame_asset）。"""
+    from app.assets import save_last_frame_asset
+    return save_last_frame_asset(con, storage, owner_id, video_rel,
+                                 filename="cont_ep%d_shot%d.png" % (eid, k))
 
 
 def _run_head_video(con, eid, k):

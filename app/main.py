@@ -43,6 +43,7 @@ def create_app() -> FastAPI:
         import threading
         from app.db import connect as _connect
         from app import series as _series
+        from app import append as _append
 
         async def _reaper_loop():
             while True:
@@ -63,6 +64,7 @@ def create_app() -> FastAPI:
                     _series.stitch_ready_episodes(sc, app.state.storage)
                     _series.add_audio_pass(sc, app.state.storage)
                     _series.cover_pass(sc, app.state.storage)      # 抽静态封面给首页剧集封面墙
+                    _append.append_pass(sc, app.state.storage)     # 专业模式：续接段生成完→拼回原片
                 except Exception:
                     pass
                 stop.wait(30)

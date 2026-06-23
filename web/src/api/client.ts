@@ -50,7 +50,8 @@ export type Job = {
   negative_prompt?: string; width: number; height: number; length: number
   steps: number; seed: number; input_asset_id?: number | null
   result_path?: string | null; duration_s?: number | null; size_bytes?: number | null
-  error_msg?: string | null; preset_name?: string | null; created_at?: string
+  error_msg?: string | null; preset_name?: string | null; created_at?: string; updated_at?: string
+  append_to?: number | null; appending?: boolean; can_undo?: boolean
 }
 export type AssetUploadResult = { id: number; filename: string; type: string }
 // —— 改编模式 ——
@@ -105,6 +106,12 @@ export const api = {
   jobs: (standalone = true, limit = 60) => fetch(`/api/jobs?standalone=${standalone ? 1 : 0}&limit=${limit}`, opts()).then(j<Job[]>),
   job: (id: number) => fetch(`/api/jobs/${id}`, opts()).then(j<Job>),
   retryJob: (id: number) => fetch(`/api/jobs/${id}/retry`, opts({}, 'POST')).then(j<{ ok: boolean }>),
+
+  // 专业模式「原片增长」续接
+  appendJob: (id: number, body: { prompt: string; seconds?: number; steps?: number; seed?: number }) =>
+    fetch(`/api/jobs/${id}/append`, opts(body)).then(j<{ segment_id: number; source_id: number }>),
+  undoAppend: (id: number) =>
+    fetch(`/api/jobs/${id}/undo-append`, opts({}, 'POST')).then(j<{ ok: boolean }>),
 
   // 角色定妆照上传/更换
   uploadCharacterPhoto: (cid: number, file: File) => {

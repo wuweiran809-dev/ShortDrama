@@ -84,6 +84,8 @@ CREATE TABLE IF NOT EXISTS jobs (
   lipsynced INTEGER NOT NULL DEFAULT 0,
   is_portrait INTEGER NOT NULL DEFAULT 0,
   continue_prev INTEGER NOT NULL DEFAULT 0,
+  append_to INTEGER,
+  undo_path TEXT,
   audio_path TEXT,
   created_at {TS}, updated_at {TS}
 );
@@ -194,6 +196,12 @@ def migrate(con) -> None:
         con.execute("ALTER TABLE episodes ADD COLUMN cover_path TEXT")
     except Exception:
         pass
+    # 专业模式「原片增长」续接：续接段指向源任务 + 源任务的撤销快照
+    for col, typ in (("append_to", "INTEGER"), ("undo_path", "TEXT")):
+        try:
+            con.execute(f"ALTER TABLE jobs ADD COLUMN {col} {typ}")
+        except Exception:
+            pass
 
 
 def init_db(url: str) -> None:

@@ -163,7 +163,9 @@ export default function ProStudio() {
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-3">
-              {jobs.map(j => <JobCard key={j.id} job={j} onRetry={(id) => api.retryJob(id).then(() => api.jobs().then(setJobs))} />)}
+              {jobs.map(j => <JobCard key={j.id} job={j}
+                onRetry={(id) => api.retryJob(id).then(() => api.jobs().then(setJobs))}
+                onChanged={() => api.jobs().then(setJobs).catch(() => {})} />)}
             </div>
           )}
         </div>

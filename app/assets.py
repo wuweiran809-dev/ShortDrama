@@ -1,5 +1,9 @@
 """参考图（reference asset）落库与存储的统一实现。
 asset_routes.upload_asset 与 改编模式(/api/adaptation) 共用，保证只有一份逻辑。"""
+import os
+import subprocess
+
+from app import continuity
 from app.db import insert_returning_id
 
 # 允许的图片扩展名（与上传校验共用）
@@ -32,5 +36,40 @@ def save_reference_asset(con, storage, owner_id, data, filename, *, mime=None, a
         "INSERT INTO assets(owner_id,type,filename,storage_path,mime,size_bytes) VALUES(?,?,?,?,?,?)",
         (owner_id, asset_type, fn, "", mime, len(data)))
     rel = storage.save_asset(aid, data, ext=ext)
+    con.execute("UPDATE assets SET storage_path=? WHERE id=?", (rel, aid))
+    return aid
+
+
+def save_last_frame_asset(con, storage, owner_id, video_rel, *, filename, asset_type="keyframe"):
+    """抽 video_rel(相对 storage.root) 的「末帧」→ 存成 keyframe image asset，返回 asset_id；失败 None。
+    续接(剧集 continuation_pass / 专业模式 append)共用这一份。"""
+    vid_abs = os.path.join(storage.root, video_rel)
+    if not os.path.exists(vid_abs):
+        return None
+    png_tmp = vid_abs + ".lastframe.png"
+    png_data = None
+    try:
+        for cmd in continuity.last_frame_cmds(vid_abs, png_tmp):
+            try:
+                r = subprocess.run(cmd, capture_output=True, timeout=60)
+            except Exception:
+                continue
+            if r.returncode == 0 and os.path.exists(png_tmp) and os.path.getsize(png_tmp) > 0:
+                with open(png_tmp, "rb") as f:
+                    png_data = f.read()
+                break
+    finally:
+        if os.path.exists(png_tmp):
+            try:
+                os.remove(png_tmp)
+            except Exception:
+                pass
+    if not png_data:
+        return None
+    aid = insert_returning_id(
+        con,
+        "INSERT INTO assets(owner_id,type,filename,storage_path,mime,size_bytes) VALUES(?,?,?,?,?,?)",
+        (owner_id, asset_type, filename, "", "image/png", len(png_data)))
+    rel = storage.save_asset(aid, png_data, ext="png")
     con.execute("UPDATE assets SET storage_path=? WHERE id=?", (rel, aid))
     return aid

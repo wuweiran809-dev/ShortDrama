@@ -87,10 +87,19 @@ def list_jobs(standalone: bool = False, limit: int = 60, con=Depends(get_con), u
         where.append("owner_id=?"); params.append(u["id"])
     if standalone:
         where.append("project_id IS NULL")
+        where.append("append_to IS NULL")   # 续接段不单独成卡
     clause = (" WHERE " + " AND ".join(where)) if where else ""
     limit = max(1, min(int(limit), 200))
     rows = con.execute(f"SELECT * FROM jobs{clause} ORDER BY id DESC LIMIT ?", (*params, limit)).fetchall()
-    return [_row(r) for r in rows]
+    out = []
+    for r in rows:
+        d = _row(r)
+        d["can_undo"] = bool(r["undo_path"])
+        d["appending"] = con.execute(
+            "SELECT COUNT(*) c FROM jobs WHERE append_to=? AND status IN ('pending','leased','running','succeeded')",
+            (r["id"],)).fetchone()["c"] > 0
+        out.append(d)
+    return out
 
 
 @router.get("/api/jobs/{jid}")
@@ -129,6 +138,66 @@ def publish_r2(jid: int, request: Request, con=Depends(get_con), u=Depends(curre
     data = request.app.state.storage.read(j["result_path"])
     r2.put(j["result_path"], data, "video/mp4")
     return {"ok": True, "r2_key": j["result_path"], "url": r2.url(j["result_path"])}
+
+
+# ---- 专业模式「原片增长」续接 ----
+class AppendIn(BaseModel):
+    prompt: str
+    seconds: Optional[int] = None
+    steps: Optional[int] = None
+    seed: int = 0
+
+
+@router.post("/api/jobs/{jid}/append")
+def append_clip(jid: int, body: AppendIn, request: Request, con=Depends(get_con), u=Depends(current_user)):
+    """从一个成片续接：抽末帧→建 keyframe 资产→建一个 i2v 续接段(append_to=jid)；
+    段生成完后由 append_pass 拼回本片(原子替换)。同一片同时只允许一个进行中的续接。"""
+    j = con.execute("SELECT * FROM jobs WHERE id=?", (jid,)).fetchone()
+    if not j:
+        raise HTTPException(404, "not found")
+    if u["role"] != "admin" and j["owner_id"] != u["id"]:
+        raise HTTPException(403, "forbidden")
+    if j["status"] != "succeeded" or not j["result_path"]:
+        raise HTTPException(400, "no finished clip to continue")
+    if not (body.prompt or "").strip():
+        raise HTTPException(422, "prompt required")
+    busy = con.execute(
+        "SELECT COUNT(*) c FROM jobs WHERE append_to=? AND status IN ('pending','leased','running','succeeded')",
+        (jid,)).fetchone()["c"]
+    if busy:
+        raise HTTPException(409, "a continuation is already in progress")
+    from app.assets import save_last_frame_asset
+    from app.series import frames_for
+    aid = save_last_frame_asset(con, request.app.state.storage, j["owner_id"], j["result_path"],
+                                filename="cont_job%d.png" % jid)
+    if aid is None:
+        raise HTTPException(422, "failed to extract last frame")
+    length = frames_for(body.seconds) if body.seconds else j["length"]
+    seg = queue.create_job(
+        con, j["owner_id"], mode="i2v", prompt=body.prompt.strip(),
+        width=j["width"], height=j["height"], length=length, steps=body.steps or j["steps"],
+        seed=body.seed, input_asset_id=aid, append_to=jid)
+    return {"segment_id": seg, "source_id": jid}
+
+
+@router.post("/api/jobs/{jid}/undo-append")
+def undo_append(jid: int, request: Request, con=Depends(get_con), u=Depends(current_user)):
+    """撤销上一次续接：把源片恢复到续接前的快照(单级撤销)。"""
+    j = con.execute("SELECT * FROM jobs WHERE id=?", (jid,)).fetchone()
+    if not j:
+        raise HTTPException(404, "not found")
+    if u["role"] != "admin" and j["owner_id"] != u["id"]:
+        raise HTTPException(403, "forbidden")
+    if not j["undo_path"] or not j["result_path"]:
+        raise HTTPException(400, "nothing to undo")
+    storage = request.app.state.storage
+    undo_abs = os.path.join(storage.root, j["undo_path"])
+    if not os.path.exists(undo_abs):
+        con.execute("UPDATE jobs SET undo_path=NULL WHERE id=?", (jid,))
+        raise HTTPException(400, "undo snapshot missing")
+    os.replace(undo_abs, os.path.join(storage.root, j["result_path"]))
+    con.execute("UPDATE jobs SET undo_path=NULL, updated_at=CURRENT_TIMESTAMP WHERE id=?", (jid,))
+    return {"ok": True}
 
 
 class UserIn(BaseModel):
