@@ -82,15 +82,16 @@ AGENT_SCHEMA = {
     "properties": {
         "reply": {"type": "string", "description": "用中文回复用户的话，简短自然、像创作搭子"},
         "actions": {"type": "array", "items": {
-            "type": "object", "additionalProperties": False, "required": ["type"],
+            "type": "object", "additionalProperties": False,
+            "required": ["type", "idea", "genre", "n_episodes", "shots_per_ep", "prompt", "seconds"],
             "properties": {
                 "type": {"type": "string", "enum": ["answer", "create_series", "create_shot"]},
-                "idea": {"type": "string", "description": "create_series: 剧情想法"},
-                "genre": {"type": "string", "description": "create_series: 类型/题材"},
-                "n_episodes": {"type": "integer", "description": "create_series: 集数，默认4"},
-                "shots_per_ep": {"type": "integer", "description": "create_series: 每集镜头，默认36"},
-                "prompt": {"type": "string", "description": "create_shot: 英文画面提示词(动作/场景/运镜)"},
-                "seconds": {"type": "integer", "description": "create_shot: 时长秒，默认5"},
+                "idea": {"type": ["string", "null"], "description": "create_series: 剧情想法；其它 action 填 null"},
+                "genre": {"type": ["string", "null"], "description": "create_series: 类型/题材；否则 null"},
+                "n_episodes": {"type": ["integer", "null"], "description": "create_series: 集数，默认4；否则 null"},
+                "shots_per_ep": {"type": ["integer", "null"], "description": "create_series: 每集镜头，默认36；否则 null"},
+                "prompt": {"type": ["string", "null"], "description": "create_shot: 英文画面提示词(动作/场景/运镜)；否则 null"},
+                "seconds": {"type": ["integer", "null"], "description": "create_shot: 时长秒，默认5；否则 null"},
             }}},
     },
 }
