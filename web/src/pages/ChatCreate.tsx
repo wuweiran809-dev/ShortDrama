@@ -68,43 +68,12 @@ export default function ChatCreate() {
     if (!t || busy) return
     const next: Msg[] = [...msgs, { role: 'user', content: t }]
     setMsgs(next); setInput(''); setBusy(true)
-    let gotReply = false
     try {
-      const resp = await fetch('/api/agent/stream', {
-        method: 'POST', credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: next.map(m => ({ role: m.role, content: m.content })) }),
-      })
-      if (!resp.ok || !resp.body) throw new Error('HTTP ' + resp.status)
-      const reader = resp.body.getReader()
-      const dec = new TextDecoder()
-      let buf = ''
-      for (;;) {
-        const { done, value } = await reader.read()
-        if (done) break
-        buf += dec.decode(value, { stream: true })
-        const parts = buf.split('\n\n')
-        buf = parts.pop() ?? ''
-        for (const part of parts) {
-          let ev = '', data = ''
-          for (const line of part.split('\n')) {
-            if (line.startsWith('event:')) ev = line.slice(6).trim()
-            else if (line.startsWith('data:')) data += line.slice(5).trim()
-          }
-          if (ev === 'reply' && data) {
-            try {
-              const d = JSON.parse(data)
-              setMsgs(m => [...m, { role: 'assistant', content: d.reply || '（已处理）', results: d.results }])
-              gotReply = true
-            } catch { /* ignore */ }
-          }
-        }
-      }
+      const r = await api.agentChat(next.map(m => ({ role: m.role, content: m.content })))
+      setMsgs(m => [...m, { role: 'assistant', content: r.reply || '（已处理）', results: r.results }])
     } catch (e) {
       setMsgs(m => [...m, { role: 'assistant', content: '出错了：' + String(e) }])
-      gotReply = true
     } finally { setBusy(false) }
-    if (!gotReply) setMsgs(m => [...m, { role: 'assistant', content: '（无回复）' }])
   }
 
   return (

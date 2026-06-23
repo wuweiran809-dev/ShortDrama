@@ -40,11 +40,11 @@ def _run_turn(settings, storage, owner_id, msgs):
     """阻塞执行一回合：取上下文 → Codex 规划 → 执行 actions → 持久化。返回 (reply, results)。"""
     con = connect(settings.db_path)
     try:
+        _save(con, owner_id, "user", msgs[-1]["content"])  # 先存用户这句，即便后面失败也不丢
         out = director.agent(msgs, context=_ctx(con, owner_id))
         reply = out.get("reply", "") if isinstance(out, dict) else ""
         actions = out.get("actions", []) if isinstance(out, dict) else []
         results = agentchat.execute_actions(con, settings, storage, owner_id, actions)
-        _save(con, owner_id, "user", msgs[-1]["content"])
         _save(con, owner_id, "assistant", reply, results)
         return reply, results
     finally:
