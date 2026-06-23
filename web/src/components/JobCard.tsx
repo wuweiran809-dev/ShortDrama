@@ -6,10 +6,21 @@ import { JobStatusBadge } from './JobStatusBadge'
 import { Spinner } from './ui'
 import { IconDownload, IconRetry, IconImage, IconPlay } from './icons'
 
+// 业务侧 edge-tts 音色(续接段配音用)
+const VOICES = [
+  { id: 'zh-CN-YunjianNeural', name: '旁白·云健(男)' },
+  { id: 'zh-CN-YunxiNeural', name: '云希(男)' },
+  { id: 'zh-CN-YunyangNeural', name: '云扬(男)' },
+  { id: 'zh-CN-XiaoxiaoNeural', name: '晓晓(女)' },
+  { id: 'zh-CN-XiaoyiNeural', name: '晓伊(女)' },
+]
+
 export function JobCard({ job, onRetry, onChanged }: { job: Job; onRetry: (id: number) => void; onChanged?: () => void }) {
   const [play, setPlay] = useState(false)
   const [showForm, setShowForm] = useState(false)
   const [cont, setCont] = useState('')
+  const [line, setLine] = useState('')
+  const [voice, setVoice] = useState(VOICES[0].id)
   const [busy, setBusy] = useState(false)
   const done = job.status === 'succeeded' && job.result_path
   // 续接是原子替换、路径不变，用 updated_at 破浏览器缓存
@@ -19,8 +30,8 @@ export function JobCard({ job, onRetry, onChanged }: { job: Job; onRetry: (id: n
     if (!cont.trim() || busy) return
     setBusy(true)
     try {
-      await api.appendJob(job.id, { prompt: cont.trim() })
-      setShowForm(false); setCont('')
+      await api.appendJob(job.id, { prompt: cont.trim(), dialogue: line.trim() || undefined, voice: line.trim() ? voice : undefined })
+      setShowForm(false); setCont(''); setLine('')
       onChanged?.()
     } catch (e) { alert('续接失败：' + String(e)) }
     finally { setBusy(false) }
@@ -88,6 +99,15 @@ export function JobCard({ job, onRetry, onChanged }: { job: Job; onRetry: (id: n
             <textarea rows={2} value={cont} onChange={e => setCont(e.target.value)}
               placeholder="续接的新内容(运镜/动作/剧情)，会从本片末帧接着生成"
               className="w-full rounded-lg bg-surface2 border border-line px-2 py-1.5 text-xs text-ink placeholder:text-sub focus:border-brand/50 outline-none resize-none" />
+            <input value={line} onChange={e => setLine(e.target.value)}
+              placeholder="台词(可选，自动配音)"
+              className="w-full rounded-lg bg-surface2 border border-line px-2 py-1.5 text-xs text-ink placeholder:text-sub focus:border-brand/50 outline-none" />
+            {line.trim() && (
+              <select value={voice} onChange={e => setVoice(e.target.value)}
+                className="w-full rounded-lg bg-surface2 border border-line px-2 py-1.5 text-xs text-ink outline-none">
+                {VOICES.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+              </select>
+            )}
             <div className="flex gap-2">
               <button onClick={submitAppend} disabled={!cont.trim() || busy}
                 className="flex-1 px-3 py-1.5 rounded-lg text-xs bg-brand text-white disabled:opacity-50">

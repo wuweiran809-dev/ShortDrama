@@ -108,7 +108,7 @@ export const api = {
   retryJob: (id: number) => fetch(`/api/jobs/${id}/retry`, opts({}, 'POST')).then(j<{ ok: boolean }>),
 
   // 专业模式「原片增长」续接
-  appendJob: (id: number, body: { prompt: string; seconds?: number; steps?: number; seed?: number }) =>
+  appendJob: (id: number, body: { prompt: string; dialogue?: string; voice?: string; seconds?: number; steps?: number; seed?: number }) =>
     fetch(`/api/jobs/${id}/append`, opts(body)).then(j<{ segment_id: number; source_id: number }>),
   undoAppend: (id: number) =>
     fetch(`/api/jobs/${id}/undo-append`, opts({}, 'POST')).then(j<{ ok: boolean }>),

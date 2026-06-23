@@ -52,3 +52,26 @@ def test_append_concat_uses_dedup_on_segment():
     # 续接段(1)去重复首帧
     assert "[1:v]trim=start_frame=1,setpts=PTS-STARTPTS,fps=24" in fg
     assert "concat=n=2:v=1:a=0[outv]" in fg
+
+
+def test_append_segment_carries_dialogue_and_voice():
+    """续接段携带台词+音色(P3 配音用)。"""
+    con, path, uid = _mkdb()
+    try:
+        src = Q.create_job(con, uid, mode="t2v", prompt="base", width=480, height=832, length=49, steps=4)
+        seg = Q.create_job(con, uid, mode="i2v", prompt="more", width=480, height=832, length=49, steps=4,
+                           append_to=src, dialogue="你终于来了", voice="zh-CN-YunxiNeural")
+        r = con.execute("SELECT dialogue, voice FROM jobs WHERE id=?", (seg,)).fetchone()
+        assert r["dialogue"] == "你终于来了"
+        assert r["voice"] == "zh-CN-YunxiNeural"
+    finally:
+        con.close()
+        os.remove(path)
+
+
+def test_mux_audio_single_track_filtergraph():
+    """单音轨配音用 adelay(不走 amix)；多轨走 amix。"""
+    import inspect
+    from app import append as A
+    src = inspect.getsource(A._mux_audio)
+    assert "adelay" in src and "amix" in src

@@ -143,6 +143,8 @@ def publish_r2(jid: int, request: Request, con=Depends(get_con), u=Depends(curre
 # ---- 专业模式「原片增长」续接 ----
 class AppendIn(BaseModel):
     prompt: str
+    dialogue: Optional[str] = None   # 续接段台词(可选)，业务侧 edge-tts 配音
+    voice: Optional[str] = None      # edge-tts 音色名(如 zh-CN-YunjianNeural)
     seconds: Optional[int] = None
     steps: Optional[int] = None
     seed: int = 0
@@ -176,7 +178,8 @@ def append_clip(jid: int, body: AppendIn, request: Request, con=Depends(get_con)
     seg = queue.create_job(
         con, j["owner_id"], mode="i2v", prompt=body.prompt.strip(),
         width=j["width"], height=j["height"], length=length, steps=body.steps or j["steps"],
-        seed=body.seed, input_asset_id=aid, append_to=jid)
+        seed=body.seed, input_asset_id=aid, append_to=jid,
+        dialogue=(body.dialogue or "").strip() or None, voice=(body.voice or "").strip() or None)
     return {"segment_id": seg, "source_id": jid}
 
 

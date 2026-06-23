@@ -87,6 +87,7 @@ CREATE TABLE IF NOT EXISTS jobs (
   append_to INTEGER,
   undo_path TEXT,
   audio_path TEXT,
+  voice TEXT,
   created_at {TS}, updated_at {TS}
 );
 CREATE TABLE IF NOT EXISTS projects (
@@ -202,6 +203,11 @@ def migrate(con) -> None:
             con.execute(f"ALTER TABLE jobs ADD COLUMN {col} {typ}")
         except Exception:
             pass
+    # 专业模式续接配音：续接段的 edge-tts 音色(业务侧配音用)
+    try:
+        con.execute("ALTER TABLE jobs ADD COLUMN voice TEXT")
+    except Exception:
+        pass
 
 
 def init_db(url: str) -> None:
