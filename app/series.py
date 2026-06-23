@@ -126,9 +126,12 @@ def plan_project(db_url, project_id, owner_id, idea, genre, n_episodes, shots_pe
                 continue  # 改编模式：用户图角色不做 AI 定妆
             vdesc = (ch.get("desc") or "").strip()
             char_visual[cid] = vdesc
+            # 角色锚定帧：用电影感「中景」而非证件照式正脸大头，避免对话镜全是怼脸说话。
+            # 仍保留清晰可见的脸(三七分朝向镜头)供 LatentSync 对口型。
             portrait_prompt = (
-                f"portrait close-up, face forward, neutral expression, "
-                f"photorealistic, cinematic lighting, {vdesc}"
+                f"cinematic film still, medium shot from the waist up, three-quarter angle facing camera, "
+                f"detailed expressive face, natural confident pose, cinematic environment, "
+                f"dramatic lighting, shallow depth of field, photorealistic, high detail, {vdesc}"
             ).strip(", ")
             queue.create_job(
                 con, owner_id, mode="t2v", is_portrait=1, character_id=cid,
