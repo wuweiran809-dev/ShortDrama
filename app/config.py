@@ -22,6 +22,7 @@ class Settings:
     r2_public_base: str = ""
     director_url: str = ""
     director_token: str = ""
+    continuity_reanchor_every: int = 0   # 续接长链每 N 镜回锚链头帧抗漂移；0=关闭
 
     def __init__(self):
         self.db_path = os.getenv("DUANJU_DB", "./data/duanju.db")
@@ -42,6 +43,7 @@ class Settings:
         self.r2_public_base = os.getenv("DUANJU_R2_PUBLIC_BASE", "")
         self.director_url = os.getenv("DUANJU_DIRECTOR_URL", "")       # http://host.docker.internal:18900
         self.director_token = os.getenv("DUANJU_DIRECTOR_TOKEN", "")
+        self.continuity_reanchor_every = int(os.getenv("DUANJU_CONTINUITY_REANCHOR_EVERY", "0"))
 
 
 def get_settings() -> "Settings":

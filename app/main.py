@@ -59,6 +59,7 @@ def create_app() -> FastAPI:
             while not stop.is_set():
                 try:
                     _series.portrait_pass(sc, app.state.storage)   # 五期-5a：先解锁对话镜再拼接
+                    _series.continuation_pass(sc, app.state.storage)  # 续接：上一镜出片→抽末帧→解锁下一镜 i2v
                     _series.stitch_ready_episodes(sc, app.state.storage)
                     _series.add_audio_pass(sc, app.state.storage)
                 except Exception:

@@ -83,6 +83,7 @@ CREATE TABLE IF NOT EXISTS jobs (
   dialogue TEXT, speaker TEXT, character_id INTEGER, needs_lipsync INTEGER NOT NULL DEFAULT 0,
   lipsynced INTEGER NOT NULL DEFAULT 0,
   is_portrait INTEGER NOT NULL DEFAULT 0,
+  continue_prev INTEGER NOT NULL DEFAULT 0,
   audio_path TEXT,
   created_at {TS}, updated_at {TS}
 );
@@ -181,6 +182,11 @@ def migrate(con) -> None:
     # IndexTTS2 配音：Pod 生成的逐镜克隆音频回传后存路径，业务端按镜混音
     try:
         con.execute("ALTER TABLE jobs ADD COLUMN audio_path TEXT")
+    except Exception:
+        pass
+    # 续接：标记本镜是否为「上一镜末帧续接」(i2v chaining)
+    try:
+        con.execute("ALTER TABLE jobs ADD COLUMN continue_prev INTEGER NOT NULL DEFAULT 0")
     except Exception:
         pass
 

@@ -5,7 +5,8 @@ import shutil
 import subprocess
 import threading
 
-from app import queue, director, voices
+from app import queue, director, voices, continuity
+from app.config import get_settings
 from app.db import connect, insert_returning_id
 
 
@@ -140,12 +141,14 @@ def plan_project(db_url, project_id, owner_id, idea, genre, n_episodes, shots_pe
             try:
                 sp = director.gen_shotplan(ep.get("synopsis", ""), bible, shots_per_ep, mode="t2v", seconds=shot_seconds)
                 shots = sp.get("shots", [])
+                cont_flags = continuity.shot_continue_flags(shots)  # 每镜是否末帧续接（第1镜恒False，仅action镜）
                 for k, sh in enumerate(shots, 1):
                     dialogue = sh.get("dialogue") or ""
                     speaker = sh.get("speaker") or ""
                     shot_type = sh.get("shot_type") or "action"
                     character_id = char_id_map.get(speaker)  # None if not found / 旁白
                     needs_lipsync = 1 if shot_type == "talking" and dialogue else 0
+                    cont = cont_flags[k - 1]
                     # 改编模式：用户图角色已有 ref_asset_id → 对话镜直接 pending + input_asset_id
                     user_ref = cid_ref.get(character_id) if character_id in user_cids else None
                     # 五期-5a：对话镜用 i2v+blocked，等定妆肖像完成后解锁
@@ -164,6 +167,13 @@ def plan_project(db_url, project_id, owner_id, idea, genre, n_episodes, shots_pe
                                 prompt=sh.get("prompt", ""), width=width, height=height, length=length, steps=steps,
                                 project_id=project_id, episode_id=eid, shot_no=k, shot_summary=sh.get("summary"),
                                 dialogue=dialogue, speaker=speaker)
+                    elif cont:
+                        # 续接动作镜：i2v + blocked，等上一镜出片后由 continuation_pass 抽末帧解锁
+                        queue.create_job(
+                            con, owner_id, mode="i2v", status="blocked", input_asset_id=None, continue_prev=1,
+                            prompt=sh.get("prompt", ""), width=width, height=height, length=length, steps=steps,
+                            project_id=project_id, episode_id=eid, shot_no=k, shot_summary=sh.get("summary"),
+                            dialogue=dialogue, speaker=speaker, character_id=character_id, needs_lipsync=needs_lipsync)
                     else:
                         queue.create_job(
                             con, owner_id, mode="t2v",
@@ -205,6 +215,27 @@ def _ffmpeg_concat(root, shot_files, outpath):
     return os.path.exists(outpath) and os.path.getsize(outpath) > 0
 
 
+def _ffmpeg_stitch_continuity(root, specs, outpath, fps=24):
+    """带续接消缝的拼接：续接镜(dedup=True)去掉重复首帧（其首帧≈上一镜末帧，否则接缝卡1帧），
+    统一帧率后 concat。specs=[(result_path, dedup_bool)]，按播放顺序。失败回退纯硬拼。"""
+    flags = [bool(d) for _, d in specs]
+    fg, outlabel = continuity.build_stitch_filtergraph(flags, fps=fps)
+    if not fg:
+        return False
+    cmd = ["ffmpeg", "-y"]
+    for p, _ in specs:
+        cmd += ["-i", os.path.join(root, p)]
+    cmd += ["-filter_complex", fg, "-map", outlabel,
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", str(fps), outpath]
+    try:
+        subprocess.run(cmd, capture_output=True, timeout=600)
+    except Exception:
+        pass
+    if os.path.exists(outpath) and os.path.getsize(outpath) > 0:
+        return True
+    return _ffmpeg_concat(root, [p for p, _ in specs], outpath)
+
+
 def stitch_ready_episodes(con, storage):
     """把所有镜头已终态(无 pending/leased/running)且至少 1 个成功的集，按序拼成 ep_<id>.mp4。"""
     eps = con.execute("SELECT * FROM episodes WHERE status='generating'").fetchall()
@@ -227,11 +258,16 @@ def stitch_ready_episodes(con, storage):
             con.execute("UPDATE episodes SET status='failed' WHERE id=?", (ep["id"],))
             continue
         shots = con.execute(
-            "SELECT result_path FROM jobs WHERE episode_id=? AND status='succeeded' AND result_path IS NOT NULL ORDER BY shot_no, id",
+            "SELECT result_path, continue_prev FROM jobs WHERE episode_id=? AND status='succeeded' AND result_path IS NOT NULL ORDER BY shot_no, id",
             (ep["id"],)).fetchall()
         outname = "ep_%d.mp4" % ep["id"]
         outpath = os.path.join(storage.root, outname)
-        if _ffmpeg_concat(storage.root, [s["result_path"] for s in shots], outpath):
+        specs = [(s["result_path"], bool(s["continue_prev"])) for s in shots]
+        has_cont = any(d for _, d in specs)
+        # 有续接镜 → 消缝拼接(去重复首帧)；否则走原快速 -c copy 硬拼
+        ok = (_ffmpeg_stitch_continuity(storage.root, specs, outpath) if has_cont
+              else _ffmpeg_concat(storage.root, [p for p, _ in specs], outpath))
+        if ok:
             con.execute("UPDATE episodes SET status='done', video_path=? WHERE id=?", (outname, ep["id"]))
             stitched += 1
     # 项目全集完成则标记 done
@@ -514,9 +550,9 @@ def portrait_pass(con, storage):
             # 设 character.ref_asset_id
             con.execute("UPDATE characters SET ref_asset_id=? WHERE id=?", (aid, cid))
 
-            # 解锁对话镜：blocked → pending，带上 input_asset_id
+            # 解锁对话镜：blocked → pending，带上 input_asset_id（不动续接镜 continue_prev=1，那由 continuation_pass 解锁）
             con.execute(
-                "UPDATE jobs SET status='pending', input_asset_id=? WHERE character_id=? AND status='blocked'",
+                "UPDATE jobs SET status='pending', input_asset_id=? WHERE character_id=? AND status='blocked' AND continue_prev=0",
                 (aid, cid))
         except Exception:
             pass
@@ -536,8 +572,104 @@ def portrait_pass(con, storage):
             continue  # 成功路径已处理，跳过
         # 回退为普通 t2v（无锁脸但不卡死）
         con.execute(
-            "UPDATE jobs SET status='pending', mode='t2v' WHERE character_id=? AND status='blocked'",
+            "UPDATE jobs SET status='pending', mode='t2v' WHERE character_id=? AND status='blocked' AND continue_prev=0",
             (cid,))
+
+
+def _last_frame_asset(con, storage, owner_id, eid, k, video_rel):
+    """抽 video_rel 的「末帧」→ 存为 keyframe asset，返回 asset_id；失败 None。"""
+    from app.db import insert_returning_id as _insert_id
+    vid_abs = os.path.join(storage.root, video_rel)
+    if not os.path.exists(vid_abs):
+        return None
+    png_tmp = vid_abs + ".lastframe.png"
+    png_data = None
+    try:
+        for cmd in continuity.last_frame_cmds(vid_abs, png_tmp):
+            try:
+                r = subprocess.run(cmd, capture_output=True, timeout=60)
+            except Exception:
+                continue
+            if r.returncode == 0 and os.path.exists(png_tmp) and os.path.getsize(png_tmp) > 0:
+                with open(png_tmp, "rb") as f:
+                    png_data = f.read()
+                break
+    finally:
+        if os.path.exists(png_tmp):
+            try:
+                os.remove(png_tmp)
+            except Exception:
+                pass
+    if not png_data:
+        return None
+    aid = _insert_id(
+        con,
+        "INSERT INTO assets(owner_id,type,filename,storage_path,mime,size_bytes) VALUES(?,?,?,?,?,?)",
+        (owner_id, "keyframe", "cont_ep%d_shot%d.png" % (eid, k), "", "image/png", len(png_data)))
+    rel = storage.save_asset(aid, png_data, ext="png")
+    con.execute("UPDATE assets SET storage_path=? WHERE id=?", (rel, aid))
+    return aid
+
+
+def _run_head_video(con, eid, k):
+    """回溯本续接段链头(continue_prev=0)，返回 (链头成功产物路径, 本镜距链头步数)。"""
+    j = k - 1
+    head_path, head_shot = None, j
+    while j >= 0:
+        row = con.execute(
+            "SELECT continue_prev, result_path, status FROM jobs"
+            " WHERE episode_id=? AND shot_no=? ORDER BY id LIMIT 1", (eid, j)).fetchone()
+        if not row:
+            break
+        if row["status"] == "succeeded" and row["result_path"]:
+            head_path, head_shot = row["result_path"], j
+        if not row["continue_prev"]:
+            break
+        j -= 1
+    return head_path, (k - head_shot)
+
+
+def continuation_pass(con, storage):
+    """末帧续接解锁：把 continue_prev=1 的 blocked 镜，在「上一镜」(同集 shot_no-1) 成功后，
+    抽其末帧 → 建 keyframe asset → 设 input_asset_id 并解锁为 i2v pending（worker 直接拿它当首帧）。
+    上一镜失败 → 本镜回退 t2v pending 作新链头，避免死锁。
+    （天然串行：本镜必须等上一镜出片后才解锁渲染。）"""
+    try:
+        reanchor_every = int(get_settings().continuity_reanchor_every)
+    except Exception:
+        reanchor_every = 0
+
+    blocked = con.execute(
+        "SELECT id, owner_id, episode_id, shot_no FROM jobs"
+        " WHERE continue_prev=1 AND status='blocked' AND episode_id IS NOT NULL AND shot_no IS NOT NULL"
+        " ORDER BY episode_id, shot_no, id").fetchall()
+
+    for job in blocked:
+        eid, k = job["episode_id"], job["shot_no"]
+        prev = con.execute(
+            "SELECT status, result_path FROM jobs WHERE episode_id=? AND shot_no=? ORDER BY id LIMIT 1",
+            (eid, k - 1)).fetchone()
+        if not prev:
+            con.execute("UPDATE jobs SET status='pending', mode='t2v', continue_prev=0 WHERE id=?", (job["id"],))
+            continue
+        if prev["status"] != "succeeded":
+            if prev["status"] == "failed":
+                # 上一镜失败 → 断链，本镜成为新 t2v 链头
+                con.execute("UPDATE jobs SET status='pending', mode='t2v', continue_prev=0 WHERE id=?", (job["id"],))
+            continue  # 上一镜还在跑 → 下轮再处理
+        src = prev["result_path"]
+        if reanchor_every and reanchor_every > 0:               # 长链每 N 步回锚链头帧抗漂移
+            head_path, pos = _run_head_video(con, eid, k)
+            if continuity.should_reanchor(pos, reanchor_every) and head_path:
+                src = head_path
+        if not src:
+            continue
+        aid = _last_frame_asset(con, storage, job["owner_id"], eid, k, src)
+        if aid is None:
+            continue
+        con.execute(
+            "UPDATE jobs SET status='pending', mode='i2v', input_asset_id=? WHERE id=? AND status='blocked'",
+            (aid, job["id"]))
 
 
 def add_audio_pass(con, storage, limit=3):
