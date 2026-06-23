@@ -77,6 +77,23 @@ SUGGEST_SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["prompt"],
     "properties": {"prompt": {"type": "string", "description": "一句可直接用于 Wan2.2 图生视频(i2v)的续接画面提示词"}},
 }
+AGENT_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["reply", "actions"],
+    "properties": {
+        "reply": {"type": "string", "description": "用中文回复用户的话，简短自然、像创作搭子"},
+        "actions": {"type": "array", "items": {
+            "type": "object", "additionalProperties": False, "required": ["type"],
+            "properties": {
+                "type": {"type": "string", "enum": ["answer", "create_series", "create_shot"]},
+                "idea": {"type": "string", "description": "create_series: 剧情想法"},
+                "genre": {"type": "string", "description": "create_series: 类型/题材"},
+                "n_episodes": {"type": "integer", "description": "create_series: 集数，默认4"},
+                "shots_per_ep": {"type": "integer", "description": "create_series: 每集镜头，默认36"},
+                "prompt": {"type": "string", "description": "create_shot: 英文画面提示词(动作/场景/运镜)"},
+                "seconds": {"type": "integer", "description": "create_shot: 时长秒，默认5"},
+            }}},
+    },
+}
 
 
 def _extract(text, key):
@@ -228,6 +245,25 @@ def gen_suggest(b):
     return res
 
 
+def gen_agent(b):
+    """对话式创作的"大脑":读对话 → 产出 {reply, actions[]}（规划即执行）。"""
+    msgs = b.get("messages") or []
+    convo = "\n".join(
+        "%s: %s" % ("用户" if m.get("role") == "user" else "助手", (m.get("content") or "").strip())
+        for m in msgs if m.get("content"))
+    p = ("你是「短剧工坊」的对话式创作助手(AI 导演)。根据下面的对话，判断要执行什么操作，"
+         "返回 reply(对用户说的话) + actions(要执行的操作列表)。\n"
+         "可用 actions：\n"
+         "- answer：仅回答/澄清，不生成(闲聊、提问、信息不足时)。\n"
+         "- create_series：生成一整部剧集。参数 idea(剧情想法)、genre(类型)、n_episodes(集数,默认4)、shots_per_ep(每集镜头,默认36)。"
+         "当用户想做'一部/一集短剧/剧集/系列'时用。\n"
+         "- create_shot：生成单个镜头片段。参数 prompt(英文画面提示词，具体动作/场景/运镜/光影)、seconds(默认5)。"
+         "当用户只想要'一个镜头/一段画面/试一下'时用。\n"
+         "规则：信息够就直接给 create_*，别啰嗦反问；不够就用 answer 追问一句关键的。reply 简短自然。只输出 JSON。\n\n"
+         "对话：\n" + convo)
+    return codex_json(p, AGENT_SCHEMA, "reply", timeout=240)
+
+
 class TS(ThreadingMixIn, HTTPServer):
     daemon_threads = True
 
@@ -265,6 +301,8 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, gen_dialogue(body))
             if self.path == "/suggest":
                 return self._send(200, gen_suggest(body))
+            if self.path == "/agent":
+                return self._send(200, gen_agent(body))
             self._send(404, {"error": "not found"})
         except Exception as e:
             self._send(500, {"error": str(e)[:600]})

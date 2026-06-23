@@ -17,6 +17,7 @@ export function TopNav() {
         </Link>
 
         <nav className="hidden md:flex items-center gap-1">
+          <NavLink to="/create/chat" className={({ isActive }) => `px-3 py-1.5 rounded-lg text-sm whitespace-nowrap transition-colors inline-flex items-center gap-1 ${isActive ? 'text-ink bg-surface2' : 'text-brand hover:bg-surface2/60'}`}><IconSparkles className="w-3.5 h-3.5" /> 对话创作</NavLink>
           <NavLink to="/create/pro" className={link}>专业模式</NavLink>
           <NavLink to="/create/template" className={link}>模板模式</NavLink>
           <NavLink to="/create/adapt" className={link}>改编模式</NavLink>
@@ -28,8 +29,8 @@ export function TopNav() {
         </nav>
 
         <div className="ml-auto flex items-center gap-3">
-          <Link to="/create/template" className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-medium bg-grad-brand text-white hover:opacity-90 transition-opacity">
-            <IconSparkles className="w-4 h-4" /> 开始创作
+          <Link to="/create/chat" className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-medium bg-grad-brand text-white hover:opacity-90 transition-opacity">
+            <IconSparkles className="w-4 h-4" /> 对话创作
           </Link>
           <button onClick={logout} className="text-sm text-sub hover:text-ink whitespace-nowrap">
             {user?.username} · 退出

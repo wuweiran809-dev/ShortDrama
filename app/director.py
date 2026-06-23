@@ -41,3 +41,8 @@ def suggest_continuation(image_bytes, prompt, lang="zh"):
     body = {"image_b64": base64.b64encode(image_bytes).decode() if image_bytes else "",
             "prompt": prompt or "", "lang": lang}
     return _call("/suggest", body, timeout=200).get("prompt", "")
+
+
+def agent(messages):
+    """对话式创作：传对话历史，返回 {reply, actions[]}（Codex 规划即执行）。"""
+    return _call("/agent", {"messages": messages}, timeout=260)

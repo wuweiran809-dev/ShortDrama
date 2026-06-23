@@ -92,13 +92,14 @@ def create_app() -> FastAPI:
     app.state.templates = Jinja2Templates(directory="app/templates")
     app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
-    from app.routers import auth_routes, job_routes, worker_routes, preset_routes, asset_routes, series_routes
+    from app.routers import auth_routes, job_routes, worker_routes, preset_routes, asset_routes, series_routes, agent_routes
     app.include_router(auth_routes.router)
     app.include_router(job_routes.router)
     app.include_router(worker_routes.router)
     app.include_router(preset_routes.router)
     app.include_router(asset_routes.router)
     app.include_router(series_routes.router)
+    app.include_router(agent_routes.router)
 
     # ---- SPA 托管（必须在所有 API 路由注册之后）----
     import os as _os

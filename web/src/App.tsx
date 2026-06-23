@@ -7,6 +7,7 @@ import Landing from './pages/Landing'
 import ProStudio from './pages/ProStudio'
 import TemplateStudio from './pages/TemplateStudio'
 import AdaptCreate from './pages/AdaptCreate'
+import ChatCreate from './pages/ChatCreate'
 import Library from './pages/Library'
 import ProjectDetail from './pages/ProjectDetail'
 import Characters from './pages/Characters'
@@ -23,6 +24,7 @@ export default function App() {
           <Route path="/create/pro" element={<ProStudio />} />
           <Route path="/create/template" element={<TemplateStudio />} />
           <Route path="/create/adapt" element={<AdaptCreate />} />
+          <Route path="/create/chat" element={<ChatCreate />} />
           <Route path="/projects" element={<Library />} />
           <Route path="/projects/:id" element={<ProjectDetail />} />
           <Route path="/characters" element={<Characters />} />
