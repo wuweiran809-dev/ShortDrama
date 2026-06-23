@@ -104,11 +104,17 @@ def codex_json(prompt, schema, key, timeout=400, image_path=None):
     env["CODEX_HOME"] = CODEX_HOME
     args = [CODEX_BIN, "exec", "--dangerously-bypass-approvals-and-sandbox", "--skip-git-repo-check",
             "--output-schema", sp, "-m", MODEL]
+    stdin_text = None
     if image_path:
-        args += ["-i", image_path]   # gpt-5.5 多模态：把末帧附给模型
-    args.append(prompt)
+        # `-i, --image <FILE>...` 是变长参数，会把后面的位置参数(prompt)也当成图片吞掉；
+        # 故带图时 prompt 改走 stdin，命令行只留 `-i <image>`。
+        args += ["-i", image_path]
+        stdin_text = prompt
+    else:
+        args.append(prompt)
     try:
-        out = subprocess.run(args, env=env, cwd=CODEX_CWD, capture_output=True, text=True, timeout=timeout)
+        out = subprocess.run(args, env=env, cwd=CODEX_CWD, capture_output=True, text=True,
+                             timeout=timeout, input=stdin_text)
     finally:
         os.unlink(sp)
     data = _extract(out.stdout, key)
