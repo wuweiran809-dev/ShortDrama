@@ -7,6 +7,7 @@ type Result = { type: string; project_id?: number; job_id?: number; title?: stri
 type Msg = { role: 'user' | 'assistant'; content: string; results?: Result[] }
 
 const HINTS = ['做一部 4 集的重生豪门爽剧', '来个古风甜宠，王爷和小医女', '生成一个雨夜追逐的镜头']
+const GREETING: Msg = { role: 'assistant', content: '我是你的 AI 导演 🎬 想做什么短剧？一句话告诉我题材和想法，我直接帮你开拍。' }
 
 // 对话里的实时成片卡（轮询任务状态 → 可播放 + 续接/重渲快捷指令）
 function AgentClipCard({ jobId, onAct }: { jobId: number; onAct: (text: string) => void }) {
@@ -46,23 +47,64 @@ function AgentClipCard({ jobId, onAct }: { jobId: number; onAct: (text: string) 
 }
 
 export default function ChatCreate() {
-  const [msgs, setMsgs] = useState<Msg[]>([{ role: 'assistant', content: '我是你的 AI 导演 🎬 想做什么短剧？一句话告诉我题材和想法，我直接帮你开拍。' }])
+  const [msgs, setMsgs] = useState<Msg[]>([GREETING])
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const endRef = useRef<HTMLDivElement>(null)
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [msgs, busy])
+  useEffect(() => {
+    api.agentHistory().then(h => {
+      if (h && h.length) setMsgs(h.map(x => ({ role: x.role === 'user' ? 'user' : 'assistant', content: x.content, results: x.results })))
+    }).catch(() => {})
+  }, [])
+
+  const newChat = async () => {
+    try { await api.agentClearHistory() } catch { /* ignore */ }
+    setMsgs([GREETING]); setInput('')
+  }
 
   const send = async (text?: string) => {
     const t = (text ?? input).trim()
     if (!t || busy) return
     const next: Msg[] = [...msgs, { role: 'user', content: t }]
     setMsgs(next); setInput(''); setBusy(true)
+    let gotReply = false
     try {
-      const r = await api.agentChat(next.map(m => ({ role: m.role, content: m.content })))
-      setMsgs(m => [...m, { role: 'assistant', content: r.reply || '（已处理）', results: r.results }])
+      const resp = await fetch('/api/agent/stream', {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: next.map(m => ({ role: m.role, content: m.content })) }),
+      })
+      if (!resp.ok || !resp.body) throw new Error('HTTP ' + resp.status)
+      const reader = resp.body.getReader()
+      const dec = new TextDecoder()
+      let buf = ''
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buf += dec.decode(value, { stream: true })
+        const parts = buf.split('\n\n')
+        buf = parts.pop() ?? ''
+        for (const part of parts) {
+          let ev = '', data = ''
+          for (const line of part.split('\n')) {
+            if (line.startsWith('event:')) ev = line.slice(6).trim()
+            else if (line.startsWith('data:')) data += line.slice(5).trim()
+          }
+          if (ev === 'reply' && data) {
+            try {
+              const d = JSON.parse(data)
+              setMsgs(m => [...m, { role: 'assistant', content: d.reply || '（已处理）', results: d.results }])
+              gotReply = true
+            } catch { /* ignore */ }
+          }
+        }
+      }
     } catch (e) {
       setMsgs(m => [...m, { role: 'assistant', content: '出错了：' + String(e) }])
+      gotReply = true
     } finally { setBusy(false) }
+    if (!gotReply) setMsgs(m => [...m, { role: 'assistant', content: '（无回复）' }])
   }
 
   return (
@@ -71,6 +113,7 @@ export default function ChatCreate() {
         <div className="w-8 h-8 rounded-xl bg-grad-brand text-white grid place-items-center"><IconSparkles className="w-4 h-4" /></div>
         <h1 className="text-lg font-medium">对话创作 · AI 导演</h1>
         <span className="text-[11px] text-sub px-2 py-0.5 rounded-full border border-line">Codex 大脑</span>
+        <button onClick={newChat} className="ml-auto text-sm text-sub hover:text-ink">新对话</button>
       </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto pb-4">

@@ -147,7 +147,16 @@ CREATE TABLE IF NOT EXISTS characters (
   ref_asset_id INTEGER,
   created_at {TS}
 );
+CREATE TABLE IF NOT EXISTS agent_messages (
+  id {PK},
+  owner_id INTEGER NOT NULL REFERENCES users(id),
+  role TEXT NOT NULL,
+  content TEXT,
+  results TEXT,
+  created_at {TS}
+);
 CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_agentmsg_owner ON agent_messages(owner_id, id);
 """
 
 
