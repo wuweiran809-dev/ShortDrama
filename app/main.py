@@ -62,6 +62,7 @@ def create_app() -> FastAPI:
                     _series.continuation_pass(sc, app.state.storage)  # 续接：上一镜出片→抽末帧→解锁下一镜 i2v
                     _series.stitch_ready_episodes(sc, app.state.storage)
                     _series.add_audio_pass(sc, app.state.storage)
+                    _series.cover_pass(sc, app.state.storage)      # 抽静态封面给首页剧集封面墙
                 except Exception:
                     pass
                 stop.wait(30)

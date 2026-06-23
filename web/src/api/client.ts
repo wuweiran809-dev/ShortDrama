@@ -1,6 +1,6 @@
 export type User = { id: number; username: string; role: string }
 export type EpisodeStats = Record<string, number>
-export type Project = { id: number; name: string; genre?: string; logline?: string; status: string; episode_stats?: EpisodeStats }
+export type Project = { id: number; name: string; genre?: string; logline?: string; status: string; episode_stats?: EpisodeStats; cover_url?: string | null }
 export type ShotStats = Record<string, number>
 export type Shot = {
   job_id: number
@@ -21,12 +21,13 @@ export type Episode = {
   status: string
   n_shots?: number
   video_path?: string
+  cover_url?: string | null
   has_audio?: number
   shot_stats?: ShotStats
   shots?: Shot[]
 }
 export type ProjectDetail = { project: Project; episodes: Episode[] }
-export type SeriesIn = { idea: string; genre: string; n_episodes: number; shots_per_ep: number; width: number; height: number; shot_seconds: number; steps: number }
+export type SeriesIn = { idea: string; name?: string; genre: string; n_episodes: number; shots_per_ep: number; width: number; height: number; shot_seconds: number; steps: number }
 export type Character = { id: number; name: string; gender: string; voice: string; visual_desc?: string; ref_asset_id?: number | null; photo_url?: string | null }
 export type Voice = { id: string; name: string; gender: string }
 export type AdminUser = { id: number; username: string; role: string; is_active: number }
@@ -54,7 +55,7 @@ export type Job = {
 export type AssetUploadResult = { id: number; filename: string; type: string }
 // —— 改编模式 ——
 export type AdaptChar = { name: string; gender: string; desc?: string; file: File }
-export type AdaptMeta = { idea: string; genre: string; n_episodes: number; shots_per_ep: number; width: number; height: number; shot_seconds: number; steps: number }
+export type AdaptMeta = { idea: string; name?: string; genre: string; n_episodes: number; shots_per_ep: number; width: number; height: number; shot_seconds: number; steps: number }
 
 async function j<T>(r: Response): Promise<T> {
   if (!r.ok) throw new Error((await r.text()) || `HTTP ${r.status}`)

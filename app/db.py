@@ -101,7 +101,7 @@ CREATE TABLE IF NOT EXISTS episodes (
   project_id INTEGER NOT NULL REFERENCES projects(id),
   episode_no INTEGER NOT NULL, title TEXT, synopsis TEXT, cliffhanger TEXT,
   status TEXT NOT NULL DEFAULT 'planning',
-  video_path TEXT, n_shots INTEGER NOT NULL DEFAULT 0, has_audio INTEGER NOT NULL DEFAULT 0,
+  video_path TEXT, cover_path TEXT, n_shots INTEGER NOT NULL DEFAULT 0, has_audio INTEGER NOT NULL DEFAULT 0,
   created_at {TS}
 );
 CREATE TABLE IF NOT EXISTS workers (
@@ -187,6 +187,11 @@ def migrate(con) -> None:
     # 续接：标记本镜是否为「上一镜末帧续接」(i2v chaining)
     try:
         con.execute("ALTER TABLE jobs ADD COLUMN continue_prev INTEGER NOT NULL DEFAULT 0")
+    except Exception:
+        pass
+    # 剧集封面：成片抽帧的静态封面相对路径
+    try:
+        con.execute("ALTER TABLE episodes ADD COLUMN cover_path TEXT")
     except Exception:
         pass
 

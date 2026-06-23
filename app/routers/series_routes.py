@@ -17,6 +17,7 @@ router = APIRouter()
 
 class SeriesIn(BaseModel):
     idea: str
+    name: Optional[str] = None
     genre: Optional[str] = "都市情感"
     n_episodes: int = 30
     shots_per_ep: int = 14
@@ -28,10 +29,10 @@ class SeriesIn(BaseModel):
 
 @router.post("/api/series")
 def create_series(body: SeriesIn, request: Request, con=Depends(get_con), u=Depends(current_user)):
-    pid = series.create_project(con, u["id"], idea=body.idea, genre=body.genre,
+    pid = series.create_project(con, u["id"], idea=body.idea, genre=body.genre, name=body.name,
                                 width=body.width, height=body.height, shot_seconds=body.shot_seconds, steps=body.steps)
     series.start_planning(request.app.state.settings, pid, u["id"], body.idea, body.genre,
-                          body.n_episodes, body.shots_per_ep)
+                          body.n_episodes, body.shots_per_ep, name=body.name)
     return {"id": pid, "status": "planning"}
 
 
@@ -47,6 +48,7 @@ async def create_adaptation(
     genders: List[str] = Form(...),
     descs: List[str] = Form([]),
     idea: str = Form(...),
+    name: str = Form(""),
     genre: str = Form("都市情感"),
     n_episodes: int = Form(4),
     shots_per_ep: int = Form(14),
@@ -85,15 +87,23 @@ async def create_adaptation(
                                    f.filename or "image.png", mime=f.content_type)
         asset_ids.append(aid)
 
-    pid = series.create_project(con, u["id"], idea=idea, genre=genre,
+    pid = series.create_project(con, u["id"], idea=idea, genre=genre, name=name,
                                 width=width, height=height, shot_seconds=shot_seconds, steps=steps)
     prebuilt = [
         {"name": clean_names[i], "gender": genders[i], "desc": descs[i], "asset_id": asset_ids[i]}
         for i in range(n)
     ]
     series.start_planning(request.app.state.settings, pid, u["id"], idea, genre,
-                          n_episodes, shots_per_ep, prebuilt_characters=prebuilt)
+                          n_episodes, shots_per_ep, prebuilt_characters=prebuilt, name=name)
     return {"id": pid, "status": "planning"}
+
+
+def _project_cover_url(con, pid):
+    """剧集封面 = 最早一集有静态封面的那集封面（没有则 None）。"""
+    cov = con.execute(
+        "SELECT cover_path FROM episodes WHERE project_id=? AND cover_path IS NOT NULL AND cover_path<>''"
+        " ORDER BY episode_no LIMIT 1", (pid,)).fetchone()
+    return ("/media/" + cov["cover_path"]) if cov else None
 
 
 def _project_list(con, u):
@@ -104,6 +114,7 @@ def _project_list(con, u):
         d = dict(p)
         ec = con.execute("SELECT status, COUNT(*) c FROM episodes WHERE project_id=? GROUP BY status", (p["id"],)).fetchall()
         d["episode_stats"] = {r["status"]: r["c"] for r in ec}
+        d["cover_url"] = _project_cover_url(con, p["id"])
         out.append(d)
     return out
 
@@ -148,8 +159,11 @@ def _project_detail(con, pid):
         sc = con.execute("SELECT status, COUNT(*) c FROM jobs WHERE episode_id=? GROUP BY status", (e["id"],)).fetchall()
         d["shot_stats"] = {r["status"]: r["c"] for r in sc}
         d["shots"] = _episode_shots(con, e["id"])
+        d["cover_url"] = ("/media/" + e["cover_path"]) if e["cover_path"] else None
         epl.append(d)
-    return {"project": dict(p), "episodes": epl}
+    proj = dict(p)
+    proj["cover_url"] = _project_cover_url(con, pid)
+    return {"project": proj, "episodes": epl}
 
 
 @router.get("/api/projects/{pid}")

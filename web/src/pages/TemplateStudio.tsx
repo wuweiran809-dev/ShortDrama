@@ -8,7 +8,7 @@ import { IconFilm } from '../components/icons'
 
 export default function TemplateStudio() {
   const nav = useNavigate()
-  const [f, setF] = useState<SeriesIn>({ idea: '', genre: '都市爽剧/重生逆袭', n_episodes: 4, shots_per_ep: 36, width: 480, height: 832, shot_seconds: 5, steps: 20 })
+  const [f, setF] = useState<SeriesIn>({ idea: '', name: '', genre: '都市爽剧/重生逆袭', n_episodes: 4, shots_per_ep: 36, width: 480, height: 832, shot_seconds: 5, steps: 20 })
   const [recent, setRecent] = useState<Project[]>([])
   const [busy, setBusy] = useState(false)
   useEffect(() => { api.projects().then(ps => setRecent(ps.slice(0, 4))).catch(() => {}) }, [])
@@ -36,6 +36,12 @@ export default function TemplateStudio() {
           <Field label="剧情想法">
             <TextArea rows={4} placeholder="例：重生归来的豪门弃女手撕渣男贱女、商战逆袭打脸全场"
               value={f.idea} onChange={e => set('idea', e.target.value)} />
+          </Field>
+        </div>
+
+        <div className="mt-4">
+          <Field label="剧集名称（可选，留空则用 AI 生成的标题）">
+            <TextInput placeholder="例：豪门弃女归来" value={f.name ?? ''} onChange={e => set('name', e.target.value)} />
           </Field>
         </div>
 

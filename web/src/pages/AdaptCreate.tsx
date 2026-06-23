@@ -11,7 +11,7 @@ let _uid = 1
 export default function AdaptCreate() {
   const nav = useNavigate()
   const [rows, setRows] = useState<Row[]>([])
-  const [meta, setMeta] = useState<AdaptMeta>({ idea: '', genre: '都市情感', n_episodes: 4, shots_per_ep: 36, width: 480, height: 832, shot_seconds: 5, steps: 20 })
+  const [meta, setMeta] = useState<AdaptMeta>({ idea: '', name: '', genre: '都市情感', n_episodes: 4, shots_per_ep: 36, width: 480, height: 832, shot_seconds: 5, steps: 20 })
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
@@ -84,6 +84,10 @@ export default function AdaptCreate() {
 
         <Field label="改编想法">
           <TextArea rows={3} placeholder="例：让这两位主角谈一场重生复仇的豪门虐恋" value={meta.idea} onChange={e => setMetaK('idea', e.target.value)} />
+        </Field>
+
+        <Field label="剧集名称（可选，留空则用 AI 生成的标题）">
+          <TextInput placeholder="例：双生复仇" value={meta.name ?? ''} onChange={e => setMetaK('name', e.target.value)} />
         </Field>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

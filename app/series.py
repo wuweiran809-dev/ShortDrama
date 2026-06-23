@@ -16,11 +16,12 @@ def frames_for(seconds):
     return ((f - 1) // 4) * 4 + 1      # length 必须 4n+1
 
 
-def create_project(con, owner_id, *, idea, genre, width=480, height=832, shot_seconds=5, steps=20):
+def create_project(con, owner_id, *, idea, genre, name=None, width=480, height=832, shot_seconds=5, steps=20):
+    proj_name = (name or "").strip() or (idea[:40] if idea else "") or "未命名"
     return insert_returning_id(
         con,
         "INSERT INTO projects(owner_id,name,idea,genre,status,width,height,shot_seconds,steps) VALUES(?,?,?,?,?,?,?,?,?)",
-        (owner_id, (idea[:40] or "未命名"), idea, genre, "planning", width, height, shot_seconds, steps))
+        (owner_id, proj_name, idea, genre, "planning", width, height, shot_seconds, steps))
 
 
 def _spread(pool, n):
@@ -71,7 +72,7 @@ def _augment_idea_with_roster(idea, prebuilt):
 
 
 def plan_project(db_url, project_id, owner_id, idea, genre, n_episodes, shots_per_ep,
-                 prebuilt_characters=None):
+                 prebuilt_characters=None, name=None):
     """后台线程：写系列大纲 → 落角色表 → 逐集分镜 → 建镜头任务（含台词/配音字段）。自带连接。
     prebuilt_characters（可选，改编模式）：[{name,gender,desc,asset_id}]，用户上传图直接当 i2v 参考，
     跳过 AI 定妆；为空时行为与原版逐字节一致。"""
@@ -98,8 +99,10 @@ def plan_project(db_url, project_id, owner_id, idea, genre, n_episodes, shots_pe
         else:
             bible = ser.get("character_bible", [])
 
+        # 用户在创作时填了剧集名就保留它，否则用 AI 生成的标题
+        final_name = (name or "").strip() or (ser.get("title", "") or "")[:80] or proj["name"]
         con.execute("UPDATE projects SET name=?, logline=?, status='generating' WHERE id=?",
-                    ((ser.get("title", "") or "")[:80], ser.get("logline", ""), project_id))
+                    (final_name, ser.get("logline", ""), project_id))
 
         # 落角色表，建 name→id 映射（ref_map 命中的角色预设 ref_asset_id）
         char_id_map = _persist_characters(con, project_id, bible, ref_map=ref_map or None)
@@ -190,10 +193,10 @@ def plan_project(db_url, project_id, owner_id, idea, genre, n_episodes, shots_pe
 
 
 def start_planning(settings, project_id, owner_id, idea, genre, n_episodes, shots_per_ep,
-                   prebuilt_characters=None):
+                   prebuilt_characters=None, name=None):
     t = threading.Thread(target=plan_project,
                          args=(settings.db_path, project_id, owner_id, idea, genre, n_episodes, shots_per_ep,
-                               prebuilt_characters),
+                               prebuilt_characters, name),
                          daemon=True)
     t.start()
 
@@ -683,4 +686,35 @@ def add_audio_pass(con, storage, limit=3):
                 n += 1
         except Exception:
             pass
+    return n
+
+
+def _extract_cover(video_abs, out_abs, at=1.0):
+    """从成片抽 1 帧静态封面（默认第 1s；失败回退首帧）。"""
+    for args in (["-ss", str(at), "-i", video_abs], ["-i", video_abs]):
+        try:
+            r = subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error"] + args
+                               + ["-frames:v", "1", "-q:v", "3", out_abs],
+                               capture_output=True, timeout=60)
+            if r.returncode == 0 and os.path.exists(out_abs) and os.path.getsize(out_abs) > 0:
+                return True
+        except Exception:
+            continue
+    return False
+
+
+def cover_pass(con, storage):
+    """给已完成的集抽一帧静态封面 ep_<id>_cover.jpg（存 cover_path，供首页剧集封面墙用）。幂等：只处理缺封面的。"""
+    eps = con.execute(
+        "SELECT id, video_path FROM episodes WHERE status='done' AND video_path IS NOT NULL"
+        " AND (cover_path IS NULL OR cover_path='')").fetchall()
+    n = 0
+    for e in eps:
+        vid_abs = os.path.join(storage.root, e["video_path"])
+        if not os.path.exists(vid_abs):
+            continue
+        cover_rel = "ep_%d_cover.jpg" % e["id"]
+        if _extract_cover(vid_abs, os.path.join(storage.root, cover_rel)):
+            con.execute("UPDATE episodes SET cover_path=? WHERE id=?", (cover_rel, e["id"]))
+            n += 1
     return n
