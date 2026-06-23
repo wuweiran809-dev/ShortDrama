@@ -40,6 +40,15 @@ export function ShotCard({ shot, onChanged }: ShotCardProps) {
 
   // 只在终态(失败/已完成/已取消)允许重生成；排队中/生成中/等待中点了会和 worker 抢、白白重排
   const canRegen = shot.status === 'failed' || shot.status === 'succeeded' || shot.status === 'canceled'
+  // 未完成的镜头可取消，避免浪费算力
+  const canCancel = ['pending', 'blocked', 'leased', 'running'].includes(shot.status)
+  const [cancelling, setCancelling] = useState(false)
+  const handleCancel = async () => {
+    setCancelling(true)
+    try { await api.cancelShot(shot.job_id); onChanged() }
+    catch (e) { alert('取消失败：' + String(e)) }
+    finally { setCancelling(false) }
+  }
 
   return (
     <div className="flex gap-3 bg-surface border border-line rounded-xl p-2.5">
@@ -129,9 +138,9 @@ export function ShotCard({ shot, onChanged }: ShotCardProps) {
           )}
         </div>
 
-        {/* Regen button — 仅终态可点 */}
-        {canRegen && (
-          <div className="mt-auto pt-0.5">
+        {/* 操作：终态可重生成，未完成可取消 */}
+        <div className="mt-auto pt-0.5">
+          {canRegen && (
             <button
               onClick={handleRegen}
               disabled={regen}
@@ -143,8 +152,17 @@ export function ShotCard({ shot, onChanged }: ShotCardProps) {
             >
               {regen ? '生成中…' : (shot.status === 'failed' ? '重试' : '重生成')}
             </button>
-          </div>
-        )}
+          )}
+          {canCancel && (
+            <button
+              onClick={handleCancel}
+              disabled={cancelling}
+              className="text-[11px] px-2 py-0.5 rounded border border-line text-sub hover:text-danger hover:border-danger/50 transition-colors disabled:opacity-40"
+            >
+              {cancelling ? '取消中…' : '取消'}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   )

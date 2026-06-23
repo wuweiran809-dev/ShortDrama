@@ -313,6 +313,56 @@ def regenerate_shot(job_id: int, body: RegenerateIn, con=Depends(get_con), u=Dep
     return {"ok": True, "job_id": job_id}
 
 
+_CANCELABLE = "('pending','blocked','leased','running')"
+
+
+@router.post("/api/shots/{job_id}/cancel")
+def cancel_shot(job_id: int, con=Depends(get_con), u=Depends(current_user)):
+    """取消单个镜头(排队中/等待中/生成中→已取消)，避免浪费算力。已完成的不动。"""
+    job, owner_id = _job_project_owner(con, job_id)
+    if job is None:
+        raise HTTPException(404, "not found")
+    _assert_job_owner(u, job, owner_id)
+    con.execute(
+        f"UPDATE jobs SET status='canceled', lease_expires_at=NULL, worker_id=NULL,"
+        f" updated_at=CURRENT_TIMESTAMP WHERE id=? AND status IN {_CANCELABLE}", (job_id,))
+    return {"ok": True, "job_id": job_id}
+
+
+@router.post("/api/projects/{pid}/cancel-queue")
+def cancel_project_queue(pid: int, con=Depends(get_con), u=Depends(current_user)):
+    """一键取消整个项目所有未完成镜头(含定妆照)，立刻把它们从队列里清掉。"""
+    p = con.execute("SELECT owner_id FROM projects WHERE id=?", (pid,)).fetchone()
+    if not p:
+        raise HTTPException(404, "not found")
+    if u["role"] != "admin" and p["owner_id"] != u["id"]:
+        raise HTTPException(403, "forbidden")
+    n = con.execute(
+        f"SELECT COUNT(*) c FROM jobs WHERE project_id=? AND status IN {_CANCELABLE}", (pid,)).fetchone()["c"]
+    con.execute(
+        f"UPDATE jobs SET status='canceled', lease_expires_at=NULL, worker_id=NULL,"
+        f" updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND status IN {_CANCELABLE}", (pid,))
+    return {"ok": True, "canceled": n}
+
+
+@router.post("/api/episodes/{eid}/cancel-queue")
+def cancel_episode_queue(eid: int, con=Depends(get_con), u=Depends(current_user)):
+    """取消某一集所有未完成镜头。"""
+    row = con.execute(
+        "SELECT e.id, p.owner_id AS owner FROM episodes e JOIN projects p ON p.id=e.project_id WHERE e.id=?",
+        (eid,)).fetchone()
+    if not row:
+        raise HTTPException(404, "not found")
+    if u["role"] != "admin" and row["owner"] != u["id"]:
+        raise HTTPException(403, "forbidden")
+    n = con.execute(
+        f"SELECT COUNT(*) c FROM jobs WHERE episode_id=? AND status IN {_CANCELABLE}", (eid,)).fetchone()["c"]
+    con.execute(
+        f"UPDATE jobs SET status='canceled', lease_expires_at=NULL, worker_id=NULL,"
+        f" updated_at=CURRENT_TIMESTAMP WHERE episode_id=? AND status IN {_CANCELABLE}", (eid,))
+    return {"ok": True, "canceled": n}
+
+
 # ---------------------------------------------------------------------------
 # GET /api/projects/{pid}/characters
 # ---------------------------------------------------------------------------

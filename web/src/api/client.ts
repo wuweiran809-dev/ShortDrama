@@ -88,6 +88,11 @@ export const api = {
   patchShot: (jobId: number, body: { dialogue?: string; prompt?: string; speaker?: string }) =>
     fetch(`/api/shots/${jobId}`, opts(body, 'PATCH')).then(j<{ ok: boolean }>),
 
+  cancelShot: (jobId: number) =>
+    fetch(`/api/shots/${jobId}/cancel`, opts({}, 'POST')).then(j<{ ok: boolean }>),
+  cancelProjectQueue: (pid: number) =>
+    fetch(`/api/projects/${pid}/cancel-queue`, opts({}, 'POST')).then(j<{ ok: boolean; canceled: number }>),
+
   regenerateShot: (jobId: number, body?: { seed?: number; prompt?: string }) =>
     fetch(`/api/shots/${jobId}/regenerate`, opts(body ?? {}, 'POST')).then(j<{ ok: boolean }>),
 

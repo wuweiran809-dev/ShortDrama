@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, Lora } from '../api/client'
+import { api, Lora, Character } from '../api/client'
 import { IconUpload, IconSparkles, IconX } from './icons'
 
 function statusLabel(s: string) {
@@ -9,6 +9,8 @@ function statusLabel(s: string) {
 export function LoraPanel({ projectId }: { projectId: number }) {
   const [loras, setLoras] = useState<Lora[]>([])
   const [busy, setBusy] = useState(false)
+  const [chars, setChars] = useState<Character[]>([])
+  const [picking, setPicking] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const load = () => api.loras(projectId).then(setLoras).catch(() => {})
   useEffect(() => { load() }, [projectId])
@@ -19,14 +21,23 @@ export function LoraPanel({ projectId }: { projectId: number }) {
     catch (e) { alert('导入失败：' + String(e)) }
     finally { setBusy(false) }
   }
-  const train = async () => {
-    const name = prompt('训练 LoRA 的名称（之后用它锁定角色形象）')
-    if (!name || !name.trim()) return
-    setBusy(true)
-    try { await api.trainLora(projectId, name.trim()); load() }
+
+  // 训练要先选「给哪个角色」训 —— 一个剧本有多个人物
+  const openTrain = async () => {
+    if (picking) { setPicking(false); return }
+    try {
+      const cs = await api.characters(projectId)
+      if (!cs.length) { alert('本项目还没有角色，无法训练角色 LoRA'); return }
+      setChars(cs); setPicking(true)
+    } catch (e) { alert('读取角色失败：' + String(e)) }
+  }
+  const trainChar = async (c: Character) => {
+    setPicking(false); setBusy(true)
+    try { await api.trainLora(projectId, c.name, c.id); load() }
     catch (e) { alert('训练排队失败：' + String(e)) }
     finally { setBusy(false) }
   }
+
   const del = async (id: number) => {
     if (!confirm('删除这个 LoRA？')) return
     try { await api.deleteLora(id); load() } catch (e) { alert(String(e)) }
@@ -46,14 +57,34 @@ export function LoraPanel({ projectId }: { projectId: number }) {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs bg-surface2 border border-line text-sub hover:text-ink hover:border-brand/50 disabled:opacity-50">
             <IconUpload className="w-3.5 h-3.5" /> 导入
           </button>
-          <button onClick={train} disabled={busy}
+          <button onClick={openTrain} disabled={busy}
             className="inline-flex items-center px-3 py-1.5 rounded-lg text-xs bg-grad-brand text-white disabled:opacity-50">
             训练
           </button>
         </div>
       </div>
+
+      {/* 选角色训练 */}
+      {picking && (
+        <div className="mb-3 rounded-xl border border-line bg-surface2 p-3">
+          <div className="text-xs text-sub mb-2">选择要训练的角色（用该角色的定妆照/上传照作训练素材）：</div>
+          <div className="flex flex-wrap gap-2">
+            {chars.map(c => (
+              <button key={c.id} onClick={() => trainChar(c)}
+                className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-surface border border-line hover:border-brand/50 text-sm">
+                {c.photo_url
+                  ? <img src={c.photo_url} className="w-6 h-6 rounded object-cover" alt="" />
+                  : <span className="w-6 h-6 rounded bg-surface2 grid place-items-center text-[10px] text-sub">{c.name.slice(0, 1)}</span>}
+                <span>{c.name}</span>
+                {!c.photo_url && <span className="text-[10px] text-warn">无定妆照</span>}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {loras.length === 0 ? (
-        <div className="text-xs text-sub">还没有 LoRA。导入 .safetensors，或用角色训练一个，生成时锁定角色形象。</div>
+        <div className="text-xs text-sub">还没有 LoRA。导入 .safetensors，或选一个角色训练，生成时锁定该角色形象。</div>
       ) : (
         <div className="space-y-2">
           {loras.map(l => (

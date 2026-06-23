@@ -26,6 +26,14 @@ export default function ProjectDetail() {
     } catch { startPoll() }
     return () => { closed = true; ws?.close(); if (pollTimer) clearInterval(pollTimer) }
   }, [load, id])
+  const cancelQueue = async () => {
+    if (!confirm('取消本项目所有排队中/生成中的镜头？已完成的不受影响，可避免浪费算力。')) return
+    try {
+      const r = await api.cancelProjectQueue(Number(id))
+      alert(`已取消 ${r.canceled} 个排队任务`)
+      load()
+    } catch (e) { alert('取消失败：' + String(e)) }
+  }
   if (!d) return <div className="p-8 text-sub">加载中…</div>
   const eps = d.episodes
   const cur: Episode | undefined = eps[sel]
@@ -39,7 +47,10 @@ export default function ProjectDetail() {
       <div className="flex items-center gap-3">
         <h1 className="text-2xl font-medium">{d.project.name}</h1>
         <StatusBadge status={d.project.status} />
-        <Link to="/gpu" className="ml-auto text-sm text-brand hover:underline shrink-0">实时生成日志 · 排队 →</Link>
+        <div className="ml-auto flex items-center gap-3 shrink-0">
+          <button onClick={cancelQueue} className="text-sm text-sub hover:text-danger transition-colors">取消排队</button>
+          <Link to="/gpu" className="text-sm text-brand hover:underline">实时生成日志 · 排队 →</Link>
+        </div>
       </div>
       <p className="text-sub mt-1 mb-4">{d.project.logline ?? ''}</p>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
