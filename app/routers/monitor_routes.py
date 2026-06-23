@@ -11,10 +11,53 @@ from app.db import connect
 router = APIRouter()
 
 
-def _snapshot(con):
+def _job_age_expr(con, col):
     pg = getattr(con, "dialect", "sqlite") == "postgres"
-    age = ("EXTRACT(EPOCH FROM (now() - last_heartbeat_at))" if pg
-           else "(julianday('now') - julianday(last_heartbeat_at)) * 86400")
+    return (f"EXTRACT(EPOCH FROM (now() - {col}))" if pg
+            else f"(julianday('now') - julianday({col})) * 86400")
+
+
+def _recent_activity(con, limit=40):
+    """最近的任务事件流(完成/失败/在渲染/排队变化)——给前端当“实时日志”。"""
+    age = _job_age_expr(con, "j.updated_at")
+    rows = con.execute(
+        f"""SELECT j.id, j.status, j.shot_no, j.is_portrait, j.error_msg, j.worker_id,
+                   p.name AS project_name, e.episode_no, {age} AS age_sec
+            FROM jobs j
+            LEFT JOIN projects p ON p.id = j.project_id
+            LEFT JOIN episodes e ON e.id = j.episode_id
+            ORDER BY j.updated_at DESC, j.id DESC LIMIT {int(limit)}""").fetchall()
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["age_sec"] = float(d["age_sec"]) if d.get("age_sec") is not None else None
+        out.append(d)
+    return out
+
+
+def _queue_breakdown(con):
+    """排队中的任务按项目分组(保持领取顺序)，让用户看清“前面排的是谁的、各多少镜、从第几位起”。"""
+    rows = con.execute(
+        """SELECT j.id, j.project_id, j.is_portrait, p.name AS project_name
+           FROM jobs j LEFT JOIN projects p ON p.id = j.project_id
+           WHERE j.status='pending' ORDER BY j.created_at, j.id""").fetchall()
+    seen, groups = {}, []
+    for i, r in enumerate(rows):
+        if r["project_id"]:
+            key, name = ("p", r["project_id"]), (r["project_name"] or ("项目#%d" % r["project_id"]))
+        elif r["is_portrait"]:
+            key, name = ("portrait",), "定妆照"
+        else:
+            key, name = ("other",), "独立任务"
+        if key not in seen:
+            seen[key] = {"name": name, "project_id": r["project_id"], "count": 0, "first_pos": i + 1}
+            groups.append(seen[key])
+        seen[key]["count"] += 1
+    return groups
+
+
+def _snapshot(con):
+    age = _job_age_expr(con, "last_heartbeat_at")
     wrows = con.execute(
         f"SELECT worker_id, name, gpu_model, status, current_job_id, {age} AS age_sec,"
         f" gpu_util, vram_used, vram_total, gpu_temp FROM workers ORDER BY last_heartbeat_at DESC").fetchall()
@@ -28,7 +71,8 @@ def _snapshot(con):
     qrows = con.execute(
         "SELECT status, COUNT(*) c FROM jobs WHERE status IN ('pending','leased','running') GROUP BY status").fetchall()
     queue = {r["status"]: r["c"] for r in qrows}
-    return {"workers": workers, "queue": queue}
+    return {"workers": workers, "queue": queue,
+            "recent": _recent_activity(con), "queue_breakdown": _queue_breakdown(con)}
 
 
 @router.get("/api/monitor/workers")

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, Link } from 'react-router-dom'
 import { api, ProjectDetail as PD, Episode } from '../api/client'
 import { StatusBadge } from '../components/StatusBadge'
 import { MetricChip } from '../components/MetricChip'
@@ -36,7 +36,11 @@ export default function ProjectDetail() {
   const shots = cur?.shots ?? []
   return (
     <div className="max-w-4xl mx-auto px-5 py-8">
-      <div className="flex items-center gap-3"><h1 className="text-2xl font-medium">{d.project.name}</h1><StatusBadge status={d.project.status} /></div>
+      <div className="flex items-center gap-3">
+        <h1 className="text-2xl font-medium">{d.project.name}</h1>
+        <StatusBadge status={d.project.status} />
+        <Link to="/gpu" className="ml-auto text-sm text-brand hover:underline shrink-0">实时生成日志 · 排队 →</Link>
+      </div>
       <p className="text-sub mt-1 mb-4">{d.project.logline ?? ''}</p>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
         <MetricChip label="集数" value={`${epsDone}/${eps.length}`} />

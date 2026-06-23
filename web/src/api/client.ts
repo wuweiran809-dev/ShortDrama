@@ -35,7 +35,9 @@ export type Voice = { id: string; name: string; gender: string }
 export type Lora = { id: number; name: string; kind: string; status: string; size_bytes?: number | null; character_id?: number | null; created_at?: string }
 export type AdminUser = { id: number; username: string; role: string; is_active: number }
 export type GpuWorker = { worker_id: string; name?: string; gpu_model?: string; status: string; current_job_id?: number | null; age_sec?: number | null; gpu_util?: number | null; vram_used?: number | null; vram_total?: number | null; gpu_temp?: number | null }
-export type WorkerSnap = { workers: GpuWorker[]; queue: Record<string, number> }
+export type ActivityEvent = { id: number; status: string; shot_no?: number | null; is_portrait?: number; error_msg?: string | null; worker_id?: string | null; project_name?: string | null; episode_no?: number | null; age_sec?: number | null }
+export type QueueGroup = { name: string; project_id?: number | null; count: number; first_pos: number }
+export type WorkerSnap = { workers: GpuWorker[]; queue: Record<string, number>; recent?: ActivityEvent[]; queue_breakdown?: QueueGroup[] }
 
 // —— 专业模式（单镜创作台）——
 export type JobMode = 't2v' | 'i2v'
