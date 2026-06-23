@@ -11,7 +11,21 @@ export default function ProjectDetail() {
   const [d, setD] = useState<PD | null>(null)
   const [sel, setSel] = useState<number>(0)
   const load = useCallback(() => { api.project(Number(id)).then(setD).catch(() => {}) }, [id])
-  useEffect(() => { load(); const t = setInterval(load, 8000); return () => clearInterval(t) }, [load])
+  useEffect(() => {
+    load()
+    let closed = false
+    let pollTimer: ReturnType<typeof setInterval> | undefined
+    const startPoll = () => { if (!pollTimer) pollTimer = setInterval(load, 8000) }
+    let ws: WebSocket | undefined
+    try {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:'
+      ws = new WebSocket(`${proto}//${location.host}/api/ws/project/${Number(id)}`)
+      ws.onmessage = (e) => { try { setD(JSON.parse(e.data)) } catch { /* ignore */ } }
+      ws.onerror = () => { if (!closed) startPoll() }
+      ws.onclose = () => { if (!closed) startPoll() }
+    } catch { startPoll() }
+    return () => { closed = true; ws?.close(); if (pollTimer) clearInterval(pollTimer) }
+  }, [load, id])
   if (!d) return <div className="p-8 text-sub">加载中…</div>
   const eps = d.episodes
   const cur: Episode | undefined = eps[sel]

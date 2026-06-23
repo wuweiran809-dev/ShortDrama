@@ -560,11 +560,12 @@ def portrait_pass(con, storage):
         except Exception:
             pass
 
-    # ── 失败兜底 ──────────────────────────────────────────────────────────────
+    # ── 失败/取消兜底 ─────────────────────────────────────────────────────────
+    # 定妆照进入终态但非成功(失败/取消) → 对话镜不能永远 blocked，回退 t2v
     failed_portraits = con.execute(
         """SELECT DISTINCT j.character_id
            FROM jobs j
-           WHERE j.is_portrait=1 AND j.status='failed'
+           WHERE j.is_portrait=1 AND j.status IN ('failed','canceled')
              AND j.character_id IS NOT NULL""").fetchall()
 
     for row in failed_portraits:
@@ -573,6 +574,12 @@ def portrait_pass(con, storage):
         ch = con.execute("SELECT ref_asset_id FROM characters WHERE id=?", (cid,)).fetchone()
         if ch and ch["ref_asset_id"] is not None:
             continue  # 成功路径已处理，跳过
+        # 该角色若还有定妆照在跑/排队，先等它，别过早回退丢锁脸
+        inflight = con.execute(
+            "SELECT COUNT(*) c FROM jobs WHERE is_portrait=1 AND character_id=?"
+            " AND status IN ('pending','leased','running','blocked')", (cid,)).fetchone()["c"]
+        if inflight:
+            continue
         # 回退为普通 t2v（无锁脸但不卡死）
         con.execute(
             "UPDATE jobs SET status='pending', mode='t2v' WHERE character_id=? AND status='blocked' AND continue_prev=0",
@@ -621,17 +628,19 @@ def continuation_pass(con, storage):
 
     for job in blocked:
         eid, k = job["episode_id"], job["shot_no"]
+        # 选「上一镜」：有成功版优先(重渲后旧的可能被取消)，否则取最新一条判断 wait/回退
         prev = con.execute(
-            "SELECT status, result_path FROM jobs WHERE episode_id=? AND shot_no=? ORDER BY id LIMIT 1",
+            "SELECT status, result_path FROM jobs WHERE episode_id=? AND shot_no=?"
+            " ORDER BY (CASE WHEN status='succeeded' THEN 0 ELSE 1 END), id DESC LIMIT 1",
             (eid, k - 1)).fetchone()
         if not prev:
             con.execute("UPDATE jobs SET status='pending', mode='t2v', continue_prev=0 WHERE id=?", (job["id"],))
             continue
         if prev["status"] != "succeeded":
-            if prev["status"] == "failed":
-                # 上一镜失败 → 断链，本镜成为新 t2v 链头
+            if prev["status"] not in ("pending", "leased", "running", "blocked"):
+                # 上一镜进入终态但非成功(失败/取消/已合并等) → 断链，本镜成为新 t2v 链头，避免永远等
                 con.execute("UPDATE jobs SET status='pending', mode='t2v', continue_prev=0 WHERE id=?", (job["id"],))
-            continue  # 上一镜还在跑 → 下轮再处理
+            continue  # 上一镜还在跑/排队 → 下轮再处理
         src = prev["result_path"]
         if reanchor_every and reanchor_every > 0:               # 长链每 N 步回锚链头帧抗漂移
             head_path, pos = _run_head_video(con, eid, k)
